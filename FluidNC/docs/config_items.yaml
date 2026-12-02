@@ -3482,6 +3482,212 @@ kinematics.WallPlotter:
     description: |
       Maximum length of the small linear segments a cartesian move is broken into before being converted to cord lengths (the cord-length transform is nonlinear).
 
+kinematics.Polargraph:
+  left_axis:
+    type: integer
+    min: 0
+    max: 1
+    default: '0'
+    tuning: typical
+    description: |
+      Machine axis index (0 = X, 1 = Y) whose motor drives the left cord. Positive motor motion must pay the cord out.
+
+  right_axis:
+    type: integer
+    min: 0
+    max: 1
+    default: '1'
+    tuning: typical
+    description: |
+      Machine axis index (0 = X, 1 = Y) whose motor drives the right cord. Positive motor motion must pay the cord out.
+
+  segment_length_mm:
+    type: float
+    min: 0.05
+    max: 100.0
+    default: '1.0'
+    tuning: typical
+    unit: 'mm'
+    description: |
+      Maximum length of the straight canvas segments a move is split into before conversion to motor positions (the conversion is nonlinear).
+
+  anchor_distance_mm:
+    type: float
+    min: 1.0
+    max: 100000.0
+    default: '1000.0'
+    tuning: per-machine
+    unit: 'mm'
+    description: |
+      Model distance between the two cord exit points.  Enter a tape-measure value before the first calibration; calibration replaces it with a fitted value that is not a physical measurement.
+
+  origin_x_mm:
+    type: float
+    default: '100.0'
+    tuning: per-machine
+    unit: 'mm'
+    description: |
+      X position of the canvas origin (bottom-left grid point) relative to the left cord exit point, X to the right.  Rough value before calibration, fitted afterwards.
+
+  origin_y_mm:
+    type: float
+    default: '-1000.0'
+    tuning: per-machine
+    unit: 'mm'
+    description: |
+      Y position of the canvas origin (bottom-left grid point) relative to the left cord exit point, Y up -- so it is negative.  Rough value before calibration, fitted afterwards.
+
+  rotation_deg:
+    type: float
+    min: -45.0
+    max: 45.0
+    default: '0.0'
+    tuning: per-machine
+    unit: 'degrees'
+    description: |
+      Counter-clockwise rotation of the canvas relative to the line through the two exit points.  Covers exit points of unequal height.  Fitted.
+
+  left_c_mm:
+    type: float
+    default: '0.0'
+    tuning: per-machine
+    unit: 'mm'
+    description: |
+      Left cord model offset c in L = c + a*m + b*1e-6*m^2.  Fitted.
+
+  left_a:
+    type: float
+    min: 0.01
+    max: 100.0
+    default: '1.0'
+    tuning: per-machine
+    description: |
+      Left cord model scale a (mm of cord per motor mm).  Fitted.
+
+  left_b:
+    type: float
+    default: '0.0'
+    tuning: per-machine
+    description: |
+      Left cord model quadratic term b, in mm of cord per (metre of motor travel)^2.  Only fitted by the 10-parameter model (multi-layer winding).
+
+  right_c_mm:
+    type: float
+    default: '0.0'
+    tuning: per-machine
+    unit: 'mm'
+    description: |
+      Right cord model offset c.  Fitted.
+
+  right_a:
+    type: float
+    min: 0.01
+    max: 100.0
+    default: '1.0'
+    tuning: per-machine
+    description: |
+      Right cord model scale a.  Fitted.
+
+  right_b:
+    type: float
+    default: '0.0'
+    tuning: per-machine
+    description: |
+      Right cord model quadratic term b (see left_b).  Fitted.
+
+  grid_cols:
+    type: integer
+    min: 2
+    max: 20
+    default: '3'
+    tuning: per-machine
+    description: |
+      Number of calibration grid columns.
+
+  grid_rows:
+    type: integer
+    min: 2
+    max: 20
+    default: '3'
+    tuning: per-machine
+    description: |
+      Number of calibration grid rows.
+
+  grid_pitch_x_mm:
+    type: float
+    min: 1.0
+    max: 10000.0
+    default: '300.0'
+    tuning: per-machine
+    unit: 'mm'
+    description: |
+      Horizontal spacing of the calibration grid points.  The grid is the only length reference, so it must be accurate.
+
+  grid_pitch_y_mm:
+    type: float
+    min: 1.0
+    max: 10000.0
+    default: '300.0'
+    tuning: per-machine
+    unit: 'mm'
+    description: |
+      Vertical spacing of the calibration grid points.
+
+  work_margin_mm:
+    type: float
+    min: 0.0
+    max: 1000.0
+    default: '0.0'
+    tuning: typical
+    unit: 'mm'
+    description: |
+      How far drawing may extend beyond the calibration grid.  The model is only verified inside the grid, so keep this small.
+
+  ref_x_mm:
+    type: float
+    default: '(none)'
+    default_note: 'top-left grid point when omitted'
+    tuning: per-machine
+    unit: 'mm'
+    description: |
+      Canvas X of the reference point used by $Cal/Ref and assumed at power-up.
+
+  ref_y_mm:
+    type: float
+    default: '(none)'
+    default_note: 'top-left grid point when omitted'
+    tuning: per-machine
+    unit: 'mm'
+    description: |
+      Canvas Y of the reference point used by $Cal/Ref and assumed at power-up.
+
+  referenced_at_boot:
+    type: boolean
+    default: 'false'
+    tuning: typical
+    description: |
+      If true, the pen is trusted to be at the reference point at power-up and drawing is allowed without $Cal/Ref.  If false (safer), drawing is refused until $Cal/Ref or a calibration is applied.
+
+  cal_feed_mm_per_min:
+    type: float
+    min: 1.0
+    max: 100000.0
+    default: '1000.0'
+    tuning: typical
+    unit: 'mm/min'
+    description: |
+      Feed rate used by $Cal/Goto.
+
+  cal_rms_limit_mm:
+    type: float
+    min: 0.01
+    max: 100.0
+    default: '1.0'
+    tuning: typical
+    unit: 'mm'
+    description: |
+      Calibration acceptance limit for the RMS grid point error.  In auto mode the quadratic (10-parameter) model is tried when the 8-parameter fit exceeds it.
+
 kinematics.CoreXY:
   x_scaler:
     type: float
