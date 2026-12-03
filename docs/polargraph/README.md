@@ -194,3 +194,19 @@ $Cal/Ref                   声明笔在参考点：按模型重设两电机位�
 - 拟合不了的误差源：绳的弹性伸长、卷筒偏心（每圈一次的周期误差）、丢步。
 - 没有归零开关。如果运动中途急停或复位，步数可能丢失，这时要重新 `$Cal/Ref`。
 - 想再提高精度，可以把网格加密到 5×5，或者在对点上下功夫，这比往模型里加参数更有效。
+
+---
+
+## 10. 本 fork 裁掉的功能
+
+为了给 4 MB Flash 的 ESP32 留出空间，固件编译时排除了绘图仪用不到的功能。wifi 固件因此从 99.7% 降到 94.5%，约多出 100 KB 可用空间。源码仍然保留在仓库里，方便以后合并上游更新。如果需要哪项功能，删掉 `platformio.ini` 里 `[polargraph_trim]` 对应的那一行即可。
+
+| 排除的功能 | 说明 |
+|---|---|
+| VFD（Modbus 变频器）、0-10V、BESC、DAC、H 桥、等离子主轴 | CNC 主轴驱动。保留了 `NoSpindle`、PWM、Laser、OnOff、Relay，足够驱动抬笔继电器或激光头 |
+| CoreXY、Midtbot、ParallelDelta、WallPlotter 运动学 | 保留默认的 Cartesian；WallPlotter 已被 Polargraph 取代 |
+| Dynamixel2 舵机 | 总线型智能舵机。普通舵机抬笔用 `rc_servo` |
+| ESP-NOW 无线手柄 | `$ESPNow/...` 命令 |
+| `$HTTP/Command` | 从 G-code 里发 HTTP 请求 |
+
+`FluidNC/docs/config_items.yaml` 等配置文档仍然列出了这些配置项。配置文件里如果用到它们，开机时会报配置错误 `Ignored key ...`，这一段配置会被忽略。
