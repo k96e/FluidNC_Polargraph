@@ -20,6 +20,11 @@
       $Cal/Import[=file]    load recorded points from a CSV file
       $Cal/Ref[=x,y]        the pen is at the reference point (or x,y): set the position
       $Cal/Show             show the state and the model parameters
+      $Cal/Setup=k=v[,k=v...]  change the grid, the rough geometry, the reference point,
+                            the work margin or the calibration feed at runtime
+                            (keys: cols rows pitch_x pitch_y margin D ox oy rotation
+                            ref_x ref_y feed reset); $Cal/Save keeps them
+      $Cal/Json             the whole state as one line of JSON (for the web page)
 
     Points are numbered from 1 in serpentine order starting at the top-left
     grid point.
@@ -43,6 +48,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using Kinematics::Polargraph;
@@ -571,6 +577,255 @@ namespace {
         return Error::Ok;
     }
 
+    // ------------------------------------------------------------------
+    // $Cal/Setup: the settings a first-time setup needs, without editing the
+    // config file.  All keys are optional; the change is all or nothing.
+    struct SetupKey {
+        const char* name;
+        float       lo, hi;
+    };
+    const SetupKey setup_keys[] = {
+        { "cols", 2, 20 },
+        { "rows", 2, 20 },
+        { "pitch_x", 1, 10000 },
+        { "pitch_y", 1, 10000 },
+        { "margin", 0, 1000 },
+        { "D", 1, 100000 },
+        { "ox", -100000, 100000 },
+        { "oy", -100000, 100000 },
+        { "rotation", -45, 45 },
+        { "ref_x", -100000, 100000 },
+        { "ref_y", -100000, 100000 },
+        { "feed", 1, 100000 },
+        { "reset", 0, 1 },
+    };
+    constexpr int N_SETUP_KEYS = sizeof(setup_keys) / sizeof(setup_keys[0]);
+
+    Error cal_setup(const char* value, AuthenticationLevel auth_level, Channel& out) {
+        Polargraph* p = pg(out);
+        if (!p) {
+            return Error::SettingDisabled;
+        }
+        if (!state_is(State::Idle) && !state_is(State::Alarm)) {
+            log_error_to(out, "Machine must be idle");
+            return Error::IdleError;
+        }
+        float v[N_SETUP_KEYS];
+        bool  given[N_SETUP_KEYS] = {};
+        bool  any                 = false;
+
+        std::string_view rest(value ? value : "");
+        std::string_view item;
+        while (string_util::split_prefix(rest, item, ',')) {
+            item = string_util::trim(item);
+            if (item.empty()) {
+                continue;
+            }
+            std::string_view key;
+            if (!string_util::split_prefix(item, key, '=') || item.empty()) {
+                log_error_to(out, "Expected key=value, got " << key);
+                return Error::InvalidValue;
+            }
+            key   = string_util::trim(key);
+            int k = 0;
+            while (k < N_SETUP_KEYS && !string_util::equal_ignore_case(key, setup_keys[k].name)) {
+                ++k;
+            }
+            if (k == N_SETUP_KEYS) {
+                log_error_to(out,
+                             "Unknown key " << key << "; keys: cols rows pitch_x pitch_y margin D ox oy rotation ref_x ref_y feed reset");
+                return Error::InvalidValue;
+            }
+            float x;
+            if (!string_util::from_float(string_util::trim(item), x) || !(x >= setup_keys[k].lo && x <= setup_keys[k].hi)) {
+                log_error_to(out, setup_keys[k].name << " must be a number in " << setup_keys[k].lo << ".." << setup_keys[k].hi);
+                return Error::InvalidValue;
+            }
+            if ((k <= 1 || k == 12) && x != float(int(x))) {
+                log_error_to(out, setup_keys[k].name << " must be a whole number");
+                return Error::InvalidValue;
+            }
+            v[k]     = x;
+            given[k] = true;
+            any      = true;
+        }
+        if (!any) {
+            log_error_to(out, "Nothing to change; give key=value pairs");
+            return Error::InvalidValue;
+        }
+
+        // Start from the current settings.
+        Polar::Grid           g      = p->grid();
+        Polar::Params<double> prm    = p->params();
+        float                 margin = p->work_margin();
+        float                 rx, ry;
+        p->ref_point(rx, ry);
+        const bool ref_at_top_left = rx == 0.0f && ry == float(g.height());
+
+        Polar::Grid old_grid = g;
+        // Overwrites dst with the value of key k when the command gave one.
+        auto take = [&](int k, auto& dst, double scale = 1.0) {
+            if (given[k]) {
+                dst = std::remove_reference_t<decltype(dst)>(v[k] * scale);
+            }
+        };
+        take(0, g.cols);
+        take(1, g.rows);
+        take(2, g.pitch_x);
+        take(3, g.pitch_y);
+        take(4, margin);
+        take(5, prm.D);
+        take(6, prm.ox);
+        take(7, prm.oy);
+        take(8, prm.theta, M_PI / 180.0);
+        if (given[12] && v[12] != 0) {
+            // Forget a previous calibration: nominal cord model.
+            for (int i = 0; i < 2; ++i) {
+                prm.c[i] = 0;
+                prm.a[i] = 1;
+                prm.b[i] = 0;
+            }
+        }
+        const bool grid_changed = g.cols != old_grid.cols || g.rows != old_grid.rows || g.pitch_x != old_grid.pitch_x ||
+                                  g.pitch_y != old_grid.pitch_y;
+        const Polar::Params<double> cur           = p->params();
+        bool                        model_changed = prm.D != cur.D || prm.ox != cur.ox || prm.oy != cur.oy || prm.theta != cur.theta;
+        for (int i = 0; i < 2; ++i) {
+            model_changed = model_changed || prm.c[i] != cur.c[i] || prm.a[i] != cur.a[i] || prm.b[i] != cur.b[i];
+        }
+        if (given[9] || given[10]) {
+            take(9, rx);
+            take(10, ry);
+        } else if (ref_at_top_left) {
+            rx = 0.0f;
+            ry = float(g.height());  // keep following the top-left grid point
+        }
+
+        // The model has to be usable over the whole new work area.
+        std::string why;
+        if (!Polar::check_area(prm, -margin, -margin, g.width() + margin, g.height() + margin, why)) {
+            log_error_to(out, "Rejected: the model is not valid over the work area (" << why << ")");
+            return Error::InvalidValue;
+        }
+        Polar::Model<double> model(prm);
+        double               m0, m1;
+        if (!model.inverse(rx, ry, m0, m1)) {
+            log_error_to(out, "Rejected: the reference point X" << f(rx, 2) << " Y" << f(ry, 2) << " is not reachable");
+            return Error::InvalidValue;
+        }
+
+        if (grid_changed && !session.samples.empty()) {
+            session = Session();
+            log_info_to(out, "Grid changed: recorded calibration points cleared");
+        }
+        p->set_grid(g, margin);
+        p->set_ref_point(rx, ry);
+        if (given[11]) {
+            p->set_cal_feed(v[11]);
+        }
+        if (model_changed) {
+            p->set_params(prm);
+            p->set_referenced(false);
+            session.has_result = false;
+        }
+        float x0, y0, x1, y1;
+        p->work_area(x0, y0, x1, y1);
+        log_info_to(out,
+                    "Setup: grid " << g.cols << "x" << g.rows << " pitch " << f(g.pitch_x, 1) << " x " << f(g.pitch_y, 1)
+                                   << " mm, work area X" << f(x0, 1) << ".." << f(x1, 1) << " Y" << f(y0, 1) << ".." << f(y1, 1)
+                                   << ", reference point X" << f(rx, 2) << " Y" << f(ry, 2));
+        if (model_changed) {
+            log_info_to(out, "Geometry changed: position NOT referenced. Put the pen on the reference point and send $Cal/Ref");
+        }
+        log_info_to(out, "Send $Cal/Save to keep these settings");
+        return Error::Ok;
+    }
+
+    // ------------------------------------------------------------------
+    // $Cal/Json: everything the web page shows, as one line.
+    std::string jnum(double v, int decimals) {
+        return std::isfinite(v) ? formatFloat(v, decimals) : std::string("null");
+    }
+
+    std::string jstr(const std::string& s) {
+        std::string o = "\"";
+        for (char c : s) {
+            if (c == '"' || c == '\\') {
+                o += '\\';
+                o += c;
+            } else if ((unsigned char)c < 0x20) {
+                o += ' ';
+            } else {
+                o += c;
+            }
+        }
+        return o + "\"";
+    }
+
+    std::string jparams(const Polar::Params<double>& p) {
+        return "{\"D\":" + jnum(p.D, 4) + ",\"ox\":" + jnum(p.ox, 4) + ",\"oy\":" + jnum(p.oy, 4) +
+               ",\"rot\":" + jnum(p.theta * 180.0 / M_PI, 5) + ",\"c\":[" + jnum(p.c[0], 4) + "," + jnum(p.c[1], 4) + "],\"a\":[" +
+               jnum(p.a[0], 6) + "," + jnum(p.a[1], 6) + "],\"b\":[" + jnum(p.b[0], 4) + "," + jnum(p.b[1], 4) + "]}";
+    }
+
+    Error cal_json(const char* value, AuthenticationLevel auth_level, Channel& out) {
+        Polargraph* p = Polargraph::instance();
+        if (!p) {
+            log_stream(out, "{\"v\":1,\"polargraph\":false}");
+            return Error::Ok;
+        }
+        Polar::Grid g = p->grid();
+        float       rx, ry, x0, y0, x1, y1;
+        p->ref_point(rx, ry);
+        p->work_area(x0, y0, x1, y1);
+        double m[2];
+        p->motor_positions(m);
+
+        std::string j = "{\"v\":1,\"polargraph\":true";
+        j += ",\"referenced\":" + std::string(p->referenced() ? "true" : "false");
+        j += ",\"calibrating\":" + std::string(p->calibrating() ? "true" : "false");
+        j += ",\"imported\":" + std::string(session.imported ? "true" : "false");
+        j += ",\"grid\":{\"cols\":" + std::to_string(g.cols) + ",\"rows\":" + std::to_string(g.rows) + ",\"px\":" + jnum(g.pitch_x, 3) +
+             ",\"py\":" + jnum(g.pitch_y, 3) + "}";
+        j += ",\"margin\":" + jnum(p->work_margin(), 3);
+        j += ",\"area\":[" + jnum(x0, 3) + "," + jnum(y0, 3) + "," + jnum(x1, 3) + "," + jnum(y1, 3) + "]";
+        j += ",\"ref\":[" + jnum(rx, 3) + "," + jnum(ry, 3) + "]";
+        j += ",\"feed\":" + jnum(p->cal_feed(), 1) + ",\"rms_limit\":" + jnum(p->cal_rms_limit(), 3);
+        j += ",\"params\":" + jparams(p->params());
+        j += ",\"motors\":[" + jnum(m[0], 4) + "," + jnum(m[1], 4) + "]";
+        j += ",\"points\":[";
+        for (size_t i = 0; i < session.samples.size(); ++i) {
+            const auto& s = session.samples[i];
+            j += std::string(i ? "," : "") + "[" + std::to_string(s.index + 1) + "," + jnum(s.m[0], 4) + "," + jnum(s.m[1], 4) + "]";
+        }
+        j += "]";
+        if (session.has_result) {
+            const auto& r = session.result;
+            j += ",\"result\":{\"accepted\":" + std::string(r.accepted ? "true" : "false");
+            j += ",\"quadratic\":" + std::string(r.quadratic ? "true" : "false");
+            j += ",\"n_params\":" + std::to_string(r.n_params) + ",\"iterations\":" + std::to_string(r.iterations);
+            j += ",\"rms\":" + jnum(r.rms, 4) + ",\"max\":" + jnum(r.max_err, 4) + ",\"worst\":" + std::to_string(r.worst_index + 1);
+            j += ",\"rms_linear\":" + (r.rms_linear >= 0 ? jnum(r.rms_linear, 4) : std::string("null"));
+            j += ",\"condition\":" + jnum(r.condition, 1);
+            j += ",\"params\":" + jparams(r.params);
+            j += ",\"errors\":[";
+            for (size_t i = 0; i < r.errors.size(); ++i) {
+                const auto& e = r.errors[i];
+                j += std::string(i ? "," : "") + "[" + std::to_string(e.index + 1) + "," + jnum(e.dx, 4) + "," + jnum(e.dy, 4) + "]";
+            }
+            j += "],\"warnings\":[";
+            for (size_t i = 0; i < r.warnings.size(); ++i) {
+                j += std::string(i ? "," : "") + jstr(r.warnings[i]);
+            }
+            j += "],\"message\":" + jstr(r.message) + "}";
+        } else {
+            j += ",\"result\":null";
+        }
+        j += "}";
+        log_stream(out, j);
+        return Error::Ok;
+    }
+
     bool notIdleOrJogging() {
         return !state_is(State::Idle) && !state_is(State::Jog);
     }
@@ -596,4 +851,6 @@ void polargraph_register_commands() {
     new UserCommand(nullptr, "Cal/Import", cal_import, notIdleAlarmOrJogging);
     new UserCommand(nullptr, "Cal/Ref", cal_ref, notIdleOrJogging);
     new ReportCommand(nullptr, "Cal/Show", cal_show, anyState);
+    new UserCommand(nullptr, "Cal/Setup", cal_setup, notIdleAlarmOrJogging);
+    new ReportCommand(nullptr, "Cal/Json", cal_json, anyState);
 }

@@ -47,6 +47,7 @@
 
 #include <AsyncTCP.h>
 #include "WebDAV.h"
+#include "PolargraphPage.h"  // Polargraph fork: the /polargraph page
 #include "UiDir.h"
 
 // Upper bound on concurrent WebSocket clients. Each client carries a WSChannel
@@ -406,6 +407,9 @@ namespace WebUI {
         //need to be there even no authentication to say to UI no authentication
         _webserver->on("/login", HTTP_ANY, handle_login);
 
+        // Polargraph fork: control and calibration page, built into the firmware
+        _webserver->on("/polargraph", HTTP_GET, handle_polargraph);
+
         //web commands
         _webserver->on("/command", HTTP_ANY, handle_web_command);
         _webserver->on("/command_silent", HTTP_ANY, handle_web_command_silent);
@@ -741,6 +745,18 @@ namespace WebUI {
                     (unsigned long)getPageid(request),
                     msg.c_str());
         request->send(200, "text/plain", "");
+    }
+
+    // Polargraph fork: the page from tools/polargraph_ui (see PolargraphPage.h)
+    void WebUI_Server::handle_polargraph(AsyncWebServerRequest* request) {
+        if (is_authenticated() == AuthenticationLevel::LEVEL_GUEST) {
+            request->redirect("/");
+            return;
+        }
+        AsyncWebServerResponse* response = request->beginResponse(200, "text/html", POLARGRAPH_PAGE, POLARGRAPH_PAGE_SIZE);
+        response->addHeader("Content-Encoding", "gzip");
+        response->addHeader(T_Cache_Control, T_no_cache);
+        request->send(response);
     }
 
     // Handle filenames and other things that are not explicitly registered
@@ -1445,6 +1461,19 @@ namespace WebUI {
         handleFileOps(request, LocalFS);
     }
 
+    // Free space on the volume an upload goes to.  The target file usually
+    // does not exist yet; the ESP32 VFS ignores the path below the mount
+    // point, but a POSIX statvfs (the simulator) needs an existing one, so
+    // fall back to the file's directory.
+    static stdfs::space_info upload_space(const FluidPath& fpath, std::error_code& ec) {
+        auto space = stdfs::space(fpath, ec);
+        if (ec) {
+            ec.clear();
+            space = stdfs::space(fpath.parent_path(), ec);
+        }
+        return space;
+    }
+
     // File upload
     void WebUI_Server::uploadStart(AsyncWebServerRequest* request, const char* filename, uintmax_t filesize, const Volume& fs) {
         std::error_code ec;
@@ -1501,7 +1530,7 @@ namespace WebUI {
         // The free count reads the mounted driver directly, so it fails only
         // when the volume is in trouble - no state to start writing into
         // without knowing how far is safe.
-        auto space = stdfs::space(fpath, ec);
+        auto space = upload_space(fpath, ec);
         if (ec) {
             _upload_status = UploadStatus::FAILED;
             log_info("Upload cannot determine free space");
@@ -1539,7 +1568,7 @@ namespace WebUI {
                 return;
             }
             HashFS::delete_file(fpath);
-            space = stdfs::space(fpath, ec);
+            space = upload_space(fpath, ec);
             if (ec) {
                 _upload_status = UploadStatus::FAILED;
                 log_info("Upload cannot determine free space");

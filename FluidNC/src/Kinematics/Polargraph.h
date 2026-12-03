@@ -77,6 +77,15 @@ namespace Kinematics {
         void set_params(const Polar::Params<double>& p);
 
         Polar::Grid grid() const;
+        float       work_margin() const { return _work_margin; }
+        // Runtime setup ($Cal/Setup).  Machine must be idle.
+        void set_grid(const Polar::Grid& g, float work_margin);
+        void set_ref_point(float x, float y) {
+            _ref_x = x;
+            _ref_y = y;
+        }
+        void set_cal_feed(float feed) { _cal_feed = feed; }
+
         void        work_area(float& x0, float& y0, float& x1, float& y1) const;
         bool        in_work_area(float x, float y) const;
         void        ref_point(float& x, float& y) const {

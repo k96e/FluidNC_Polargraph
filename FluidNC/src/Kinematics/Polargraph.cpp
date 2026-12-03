@@ -259,6 +259,15 @@ namespace Kinematics {
         return g;
     }
 
+    void Polargraph::set_grid(const Polar::Grid& g, float work_margin) {
+        _grid_cols    = g.cols;
+        _grid_rows    = g.rows;
+        _grid_pitch_x = float(g.pitch_x);
+        _grid_pitch_y = float(g.pitch_y);
+        _work_margin  = work_margin;
+        update_motor_limits();
+    }
+
     void Polargraph::work_area(float& x0, float& y0, float& x1, float& y1) const {
         x0 = 0.0f - _work_margin;  // 0 - 0 is +0, so the area prints as 0, not -0
         y0 = 0.0f - _work_margin;
