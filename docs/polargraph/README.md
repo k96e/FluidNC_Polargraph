@@ -104,6 +104,11 @@
 
 页面源码在 `tools/polargraph_ui/polargraph.html`。改完后运行 `python3 tools/polargraph_ui/embed.py`，重新生成 `FluidNC/src/WebUI/PolargraphPage.h`（gzip 压缩后约 21 KB），然后重新编译固件。CI 会检查这两个文件是否一致。
 
+本 fork 的 CI 不会自动运行，需要到 GitHub 的 Actions 页面手动触发（Run workflow）：
+
+- **FluidNC Continuous Integration**：检查和测试。
+- **FluidNC Release Builder**：输入版本号后编译全部固件，结果放在一个**草稿 release** 里，不会发布，也不会推送到上游的 fluidnc-releases。确认没问题后，可以在 Releases 页面手动发布。
+
 ---
 
 ## 4. 首次标定
