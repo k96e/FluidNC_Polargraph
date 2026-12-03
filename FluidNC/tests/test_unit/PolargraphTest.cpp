@@ -289,4 +289,13 @@ TEST(PolargraphCalib, CheckArea) {
     EXPECT_TRUE(check_area(truth, 0, 0, 600, 500, why));
     EXPECT_FALSE(check_area(truth, 0, 0, 600, 1200, why));
     EXPECT_FALSE(why.empty());
+    // The exit points are about 148 mm left of X0 and 1055 mm right of it:
+    // reaching past either one is refused, although the cords could reach.
+    why.clear();
+    EXPECT_FALSE(check_area(truth, 0, 0, 1100, 500, why));
+    EXPECT_NE(why.find("between"), std::string::npos);
+    why.clear();
+    EXPECT_FALSE(check_area(truth, -200, 0, 600, 500, why));
+    EXPECT_NE(why.find("between"), std::string::npos);
+    EXPECT_TRUE(check_area(truth, -140, 0, 1040, 500, why));
 }

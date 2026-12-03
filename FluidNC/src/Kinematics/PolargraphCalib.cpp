@@ -475,6 +475,14 @@ namespace Polar {
                     why = "a point of the area is above the cord exit line or outside the cord model's range";
                     return false;
                 }
+                // Outside the span between the exit points one cord goes
+                // slack and the pen no longer hangs where the model puts it.
+                double X, Y;
+                m.canvas_to_anchor(x, y, X, Y);
+                if (!(X > 0 && X < p.D)) {
+                    why = "a point of the area is not between the two cord exit points";
+                    return false;
+                }
             }
         }
         return true;

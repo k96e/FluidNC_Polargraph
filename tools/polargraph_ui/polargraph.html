@@ -1,0 +1,1098 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polargraph</title>
+<!--
+  Polargraph control page, served by the firmware at /polargraph.
+  Source: tools/polargraph_ui/polargraph.html.  After editing, run
+  python3 tools/polargraph_ui/embed.py to regenerate FluidNC/src/WebUI/PolargraphPage.h.
+  Self-contained on purpose: in AP mode there is no internet.
+-->
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--fg:#1c2128;--mute:#66707b;--line:#d8dce1;--soft:#eef0f3;--acc:#1f6feb;--accfg:#fff;--ok:#1a7f37;--warn:#a86400;--bad:#cf222e;--path:#1f6feb;--trav:#b4bcc5;--area:#1c2128;--pen:#cf222e;--cord:#9aa3ad;--rec:#1a7f37;--res:#d4380d}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--panel:#161b22;--fg:#e6e9ee;--mute:#949eaa;--line:#2b323b;--soft:#1f252d;--acc:#4c8dff;--accfg:#fff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--path:#79a8ff;--trav:#3b444e;--area:#c9d1d9;--pen:#ff6b6b;--cord:#56606b;--rec:#3fb950;--res:#ff8f5a}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px;cursor:pointer;min-height:36px;touch-action:manipulation}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accfg)}
+button.danger{border-color:var(--bad);color:var(--bad)}
+button.sm{min-height:28px;padding:3px 9px;font-size:13px}
+input[type=number],input[type=text],select{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 8px;min-width:0;width:100%}
+label{display:block}
+.num{font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}
+.small{font-size:12.5px}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+header h1{font-size:16px;margin:0;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);display:inline-block}
+.dot.on{background:var(--ok)}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600;background:var(--soft);white-space:nowrap}
+.b-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.b-warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.b-bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.b-acc{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+.pos{display:flex;gap:12px;font-size:13.5px}
+.pos b{color:var(--mute);font-weight:500;margin-right:3px}
+.hbtn{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.view{position:sticky;top:66px;height:calc(100vh - 80px);min-height:420px;display:flex;flex-direction:column;align-self:start}
+.view svg{flex:1;width:100%;min-height:0;display:block;touch-action:manipulation;user-select:none}
+.vtools{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:30px;padding:3px 10px}
+.seg button.on{background:var(--acc);color:var(--accfg)}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.banner{border-radius:12px;padding:12px 14px;border:1px solid}
+.banner.warn{border-color:color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 9%,var(--panel))}
+.banner.bad{border-color:color-mix(in srgb,var(--bad) 45%,transparent);background:color-mix(in srgb,var(--bad) 8%,var(--panel))}
+.banner h3{margin:0 0 4px;font-size:14.5px}
+.banner p{margin:0 0 8px}
+.tabs{display:flex;gap:4px;padding:4px;background:var(--soft);border-radius:10px}
+.tabs button{flex:1;border:0;background:transparent;min-height:34px}
+.tabs button.on{background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
+.pane{padding:14px;display:none}
+.pane.on{display:block}
+.pane h4{margin:14px 0 8px;font-size:13px;color:var(--mute);font-weight:600}
+.pane h4:first-child{margin-top:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:0 0 auto}
+.grow{flex:1 1 0!important;min-width:0}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;align-items:end}
+.fig{display:block;width:100%;max-width:330px;margin:0 auto 8px;color:var(--mute)}
+.fig text{font-size:11px;fill:currentColor}
+.f2 label span,.f1 label span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:2px}
+.jog{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:260px;margin:0 auto}
+.jog button{min-height:54px;font-size:20px;padding:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:30px;padding:2px 10px;border-radius:999px}
+.chips button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.steps{display:flex;gap:4px;margin-bottom:12px}
+.steps button{flex:1;border-radius:8px;font-size:13px;padding:5px 4px;min-height:32px}
+.steps button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+.steps button.done::before{content:"✓ ";color:var(--ok)}
+.pts{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:5px}
+.pts button{min-height:32px;padding:0;font-size:12.5px}
+.pts button.rec{background:color-mix(in srgb,var(--rec) 15%,var(--panel));border-color:color-mix(in srgb,var(--rec) 50%,transparent)}
+.pts button.tgt{outline:2px solid var(--acc);outline-offset:1px}
+.target{display:flex;align-items:baseline;gap:10px;margin:4px 0 10px}
+.target .big{font-size:22px;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+tr.worst td{color:var(--bad);font-weight:600}
+tbody tr{cursor:pointer}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px}
+.kv dt{color:var(--mute)}
+.kv dd{margin:0}
+.msg{padding:9px 11px;border-radius:8px;background:var(--soft);margin:8px 0;font-size:13px}
+.msg.ok{background:color-mix(in srgb,var(--ok) 12%,var(--panel))}
+.msg.warn{background:color-mix(in srgb,var(--warn) 12%,var(--panel))}
+.msg.bad{background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);width:0}
+#log{height:300px;overflow:auto;background:var(--soft);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+#log .tx{color:var(--acc)}
+#log .err{color:var(--bad)}
+#log .warn{color:var(--warn)}
+.hint{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
+#toast.on{opacity:.95}
+svg text{font-family:system-ui,sans-serif}
+@media (max-width:860px){
+ main{grid-template-columns:1fr;padding:10px;gap:10px}
+ .view{position:relative;top:0;height:auto;min-height:0}
+ .view svg{flex:none;height:42vh}
+ header{padding:8px 10px}
+ .hbtn{margin-left:0;width:100%}
+ .hbtn button{flex:1}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="conn" class="dot" title="连接"></span>Polargraph</h1>
+  <span id="st" class="badge">—</span>
+  <span id="refb" class="badge">—</span>
+  <div class="pos num"><span><b>X</b><span id="px">—</span></span><span><b>Y</b><span id="py">—</span></span><span><b>Z</b><span id="pz">—</span></span></div>
+  <div class="hbtn">
+    <button id="bHold" title="暂停 (!)">暂停</button>
+    <button id="bResume" title="继续 (~)">继续</button>
+    <button id="bStop" class="danger" title="先暂停再复位，不丢位置">停止</button>
+    <button id="bUnlock" title="$X">解锁</button>
+  </div>
+</header>
+<main>
+  <section class="card view">
+    <svg id="cv" preserveAspectRatio="xMidYMid meet" aria-label="画布">
+      <g id="lyBase"></g><g id="lyJob"></g><g id="lyRes"></g><g id="lyPen"></g>
+    </svg>
+    <div class="vtools">
+      <span class="seg"><button data-view="area" class="on">画布</button><button data-view="full">全貌</button></span>
+      <label class="row" style="gap:5px"><input type="checkbox" id="clickGo"> 点击画布移动到该处</label>
+      <span id="hover" class="mute num" style="margin-left:auto"></span>
+    </div>
+  </section>
+
+  <section class="side">
+    <div id="banner"></div>
+    <div class="card">
+      <div style="padding:8px 8px 0">
+        <nav class="tabs">
+          <button data-tab="ctl" class="on">控制</button>
+          <button data-tab="cal">标定</button>
+          <button data-tab="draw">绘图</button>
+          <button data-tab="term">终端</button>
+        </nav>
+      </div>
+
+      <div class="pane on" id="p-ctl">
+        <div id="jogHome-ctl"></div>
+        <h4>移动到</h4>
+        <div class="row">
+          <input id="gx" type="number" step="any" placeholder="X" class="grow">
+          <input id="gy" type="number" step="any" placeholder="Y" class="grow">
+          <button id="bGo">前往</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="bGoRef">前往参考点</button>
+          <button id="bGoOrigin">前往原点</button>
+        </div>
+        <h4>当前模型</h4>
+        <dl class="kv num" id="model"></dl>
+      </div>
+
+      <div class="pane" id="p-cal">
+        <div class="steps" id="steps">
+          <button data-step="1">1 设置</button><button data-step="2">2 采点</button><button data-step="3">3 求解</button><button data-step="4">4 保存</button>
+        </div>
+
+        <div data-s="1">
+          <p class="small mute" style="margin-top:0">按纸上画好的网格填写。几何尺寸用卷尺粗量即可，差几厘米没关系，标定会求出精确值。</p>
+          <h4>网格</h4>
+          <div class="f2">
+            <label><span>列数</span><input id="sCols" type="number" min="2" max="20" step="1"></label>
+            <label><span>行数</span><input id="sRows" type="number" min="2" max="20" step="1"></label>
+            <label><span>横向间距 (mm)</span><input id="sPx" type="number" min="1" step="any"></label>
+            <label><span>纵向间距 (mm)</span><input id="sPy" type="number" min="1" step="any"></label>
+          </div>
+          <h4>粗略几何</h4>
+          <svg class="fig" viewBox="0 0 300 118" aria-hidden="true">
+            <line x1="24" y1="16" x2="276" y2="16" stroke="currentColor" stroke-dasharray="3 3" opacity=".5"/>
+            <circle cx="30" cy="16" r="4" fill="currentColor"/><circle cx="270" cy="16" r="4" fill="currentColor"/>
+            <path d="M34 8H266M34 5v6M266 5v6" stroke="var(--acc)" fill="none"/><text x="150" y="6" text-anchor="middle" fill="var(--acc)" style="fill:var(--acc)">两出线点间距</text>
+            <rect x="96" y="54" width="120" height="56" fill="none" stroke="currentColor" opacity=".6"/>
+            <path d="M96 54L30 16M96 54L270 16" stroke="currentColor" opacity=".35"/>
+            <circle cx="96" cy="54" r="5" fill="none" stroke="var(--warn)" stroke-width="2"/>
+            <path d="M30 70H96M30 66v8M96 66v8" stroke="var(--acc)" fill="none"/><text x="63" y="84" text-anchor="middle" style="fill:var(--acc)">水平</text>
+            <path d="M118 16V54M114 16h8M114 54h8" stroke="var(--acc)" fill="none"/><text x="124" y="40" style="fill:var(--acc)">下方</text>
+            <text x="102" y="68">左上网格点（参考点）</text>
+          </svg>
+          <div class="f2">
+            <label><span>两出线点间距 (mm)</span><input id="sD" type="number" min="1" step="any"></label>
+            <label><span>工作区外扩 (mm)</span><input id="sMargin" type="number" min="0" step="any"></label>
+            <label><span>左上点水平距左出线点 (mm)</span><input id="sHx" type="number" step="any"></label>
+            <label><span>左上点在出线点下方 (mm)</span><input id="sVy" type="number" min="1" step="any"></label>
+          </div>
+          <label class="row small" style="margin-top:10px;gap:6px"><input type="checkbox" id="sReset"> 清除已有标定（绳长模型恢复名义值，旋转归零）</label>
+          <div class="row" style="margin-top:12px">
+            <button id="bSetup" class="pri">应用设置</button>
+            <button id="bSetupLoad" class="sm">读回当前值</button>
+          </div>
+          <p class="hint">应用后会变成“未定位”。左上角网格点就是参考点：确认笔尖在它上面，再点上方的“设为参考点”。设置要写入配置文件，请在第 4 步保存。</p>
+        </div>
+
+        <div data-s="2">
+          <div id="calIdle">
+            <p class="small" style="margin-top:0">逐点采集：前往网格点，把笔尖精确对准纸上的标记，然后记录。前往之前会先抬笔。</p>
+            <div class="row"><button id="bCalStart" class="pri">开始标定</button><button id="bImport">导入上次导出的数据</button></div>
+            <p class="hint">开始标定会清空已记录的点。至少需要 5 个点（10 参数模型需要 6 个），建议记录全部点。</p>
+          </div>
+          <div id="calRun">
+            <div class="target"><span class="big num" id="tName">#1</span><span class="num mute" id="tXY"></span><span class="badge" id="tState"></span></div>
+            <div class="row">
+              <button id="bPrev" class="sm">上一个</button>
+              <button id="bGoto" class="pri grow">前往</button>
+              <button id="bRecord" class="pri grow">记录</button>
+              <button id="bNext" class="sm">下一个</button>
+            </div>
+            <label class="row small" style="margin:8px 0;gap:6px"><input type="checkbox" id="autoGo"> 记录后自动前往下一个点</label>
+            <div id="jogHome-cal"></div>
+            <h4 class="row" style="justify-content:space-between"><span>网格点（<span id="recCount">0</span> 已记录）</span><button id="bDel" class="sm danger">删除当前点数据</button></h4>
+            <div class="pts" id="pts"></div>
+            <div class="row" style="margin-top:12px"><button id="bToSolve" class="pri">下一步：求解</button><button id="bAbort" class="sm">退出标定</button></div>
+          </div>
+        </div>
+
+        <div data-s="3">
+          <div class="row">
+            <span class="seg" id="mode"><button data-mode="auto" class="on">自动</button><button data-mode="8">8 参数</button><button data-mode="10">10 参数</button></span>
+            <button id="bSolve" class="pri">求解</button>
+          </div>
+          <p class="hint">自动：先拟合 8 参数，RMS 超过验收线再启用卷绕项（10 参数）。</p>
+          <div id="solveOut"></div>
+        </div>
+
+        <div data-s="4">
+          <div id="saveState"></div>
+          <div class="row"><button id="bSave" class="pri">保存到配置文件</button><button id="bExport">导出采点数据</button></div>
+          <p class="hint">保存会重写配置文件，原文件另存为 .bak。导出的 CSV 存在内部 Flash，下次可以“导入上次导出的数据”重新求解。</p>
+          <h4>验证</h4>
+          <p class="small" style="margin:0 0 8px">在每个网格点画一个小十字，看它们是否落在纸上的标记上。</p>
+          <div class="row"><label class="row small" style="gap:6px">十字半长 <input id="crossSize" type="number" min="1" step="any" style="width:70px"> mm</label><button id="bCross">画十字</button></div>
+        </div>
+      </div>
+
+      <div class="pane" id="p-draw">
+        <h4>选择 G-code 文件</h4>
+        <input type="file" id="file" accept=".gcode,.gc,.nc,.ngc,.g,.txt">
+        <div id="jobInfo"></div>
+        <div class="row" style="margin-top:10px">
+          <span class="seg" id="stor"><button data-stor="sd" class="on">SD 卡</button><button data-stor="flash">内部 Flash</button></span>
+          <button id="bUpRun" class="pri grow" disabled>上传并开始</button>
+        </div>
+        <div id="upProg" style="display:none;margin-top:8px"><div class="bar"><i></i></div><div class="small mute" id="upTxt"></div></div>
+        <div id="runBox" style="display:none;margin-top:14px">
+          <h4>正在绘图</h4>
+          <div class="bar"><i id="runBar"></i></div>
+          <div class="row small" style="margin-top:6px"><span id="runTxt" class="num grow"></span></div>
+          <div class="row" style="margin-top:8px"><button id="bRunHold">暂停</button><button id="bRunResume">继续</button><button id="bRunStop" class="danger">停止</button></div>
+        </div>
+        <h4 class="row" style="justify-content:space-between"><span>卡上的文件</span><button id="bList" class="sm">刷新</button></h4>
+        <div id="files" class="small"></div>
+      </div>
+
+      <div class="pane" id="p-term">
+        <div id="log"></div>
+        <div class="row" style="margin-top:8px"><input id="cmd" type="text" class="grow" placeholder="输入命令，回车发送，如 $Cal/Show" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="bSend">发送</button></div>
+        <h4 style="margin-top:16px">页面设置（保存在本浏览器）</h4>
+        <div class="f2">
+          <label><span>抬笔指令</span><input id="oPenUp" type="text"></label>
+          <label><span>落笔指令</span><input id="oPenDown" type="text"></label>
+          <label><span>点动速度 (mm/min)</span><input id="oJogFeed" type="number" min="1" step="any"></label>
+          <label><span>画十字速度 (mm/min)</span><input id="oDrawFeed" type="number" min="1" step="any"></label>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<template id="tJog">
+  <div>
+    <div class="jog">
+      <button data-j="-1,1">↖</button><button data-j="0,1">↑</button><button data-j="1,1">↗</button>
+      <button data-j="-1,0">←</button><button data-j="cancel" title="停止点动">■</button><button data-j="1,0">→</button>
+      <button data-j="-1,-1">↙</button><button data-j="0,-1">↓</button><button data-j="1,-1">↘</button>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <span class="small mute">步长</span>
+      <div class="chips" id="stepChips"><button data-st="0.1">0.1</button><button data-st="1">1</button><button data-st="10">10</button><button data-st="50">50</button><button data-st="100">100</button></div>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <button id="bPenUp">抬笔</button><button id="bPenDown">落笔</button>
+    </div>
+    <p class="hint" style="text-align:center">键盘方向键也可点动</p>
+  </div>
+</template>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const fx = (v, d = 2) => (v == null || !isFinite(v)) ? '—' : Number(v).toFixed(d);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let toastT;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3200); }
+
+// ---------------- Page settings (per browser) ----------------
+const DEF = { penUp: 'G0 Z0', penDown: 'G0 Z-5', jogFeed: 2000, drawFeed: 1500, step: 1, crossSize: 5, autoGo: true, stor: 'sd', view: 'area' };
+const S = Object.assign({}, DEF);
+try { Object.assign(S, JSON.parse(localStorage.getItem('polargraph') || '{}')); } catch (e) { }
+function saveS() { try { localStorage.setItem('polargraph', JSON.stringify(S)); } catch (e) { } }
+
+// ---------------- Machine state ----------------
+const M = { conn: false, state: '', sub: '', mpos: null, wco: [0, 0, 0], sd: null, job: null, stopping: 0, resetAt: 0, info: null, alarm: 0 };
+const ALARMS = { 1: '硬限位触发', 2: '软限位：目标超出工作区，或尚未定位', 3: '运动中复位，位置可能已丢失', 9: '归零失败', 10: '急停' };
+
+// ---------------- Link: one WebSocket, a serial-style line protocol ----------------
+const dec = new TextDecoder();
+const link = {
+  ws: null, buf: '', q: [], cur: null,
+  open() {
+    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/?independent_session=1');
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => { this.ws = ws; this.buf = ''; setConn(true); cmd('$RI=250', { quiet: true }); refresh(); };
+    ws.onclose = () => {
+      if (this.ws === ws || !this.ws) { this.ws = null; setConn(false); this.failAll('连接已断开'); }
+      setTimeout(() => this.open(), 2000);
+    };
+    ws.onerror = () => ws.close();
+    ws.onmessage = e => {
+      if (typeof e.data === 'string') {
+        if (/^(currentID|CURRENT_ID|activeID|ACTIVE_ID|PING)/.test(e.data)) return;
+        this.feed(e.data);
+      } else this.feed(dec.decode(e.data, { stream: true }));
+    };
+  },
+  feed(t) {
+    this.buf += t;
+    let i;
+    while ((i = this.buf.indexOf('\n')) >= 0) {
+      const l = this.buf.slice(0, i).replace(/\r$/, '');
+      this.buf = this.buf.slice(i + 1);
+      if (l) onLine(l);
+    }
+  },
+  rt(code) { if (this.ws) this.ws.send(new Uint8Array([code])); },
+  send(line, opt) { return new Promise(res => { this.q.push({ line, opt, res, lines: [] }); this.kick(); }); },
+  kick() {
+    if (this.cur || !this.ws || !this.q.length) return;
+    const c = this.cur = this.q.shift();
+    this.ws.send(c.line + '\n');
+    if (!c.opt.quiet) log('> ' + c.line, 'tx');
+    const t = c.opt.timeout ?? 20000;  // 0: no timeout
+    if (t) c.timer = setTimeout(() => this.done(false, '超时'), t);
+  },
+  done(ok, err) {
+    const c = this.cur;
+    if (!c) return;
+    clearTimeout(c.timer);
+    this.cur = null;
+    c.res({ ok, err, lines: c.lines });
+    this.kick();
+  },
+  failAll(msg) {
+    if (this.cur) this.done(false, msg);
+    while (this.q.length) this.q.shift().res({ ok: false, err: msg, lines: [] });
+  }
+};
+// Sends a line; resolves to {ok, err, lines}.  Errors are shown unless opt.silent.
+async function cmd(line, opt = {}) {
+  if (!link.ws) { if (!opt.silent) toast('未连接'); return { ok: false, err: '未连接', lines: [] }; }
+  const r = await link.send(line, opt);
+  if (!r.ok && !opt.silent) {
+    const why = r.lines.filter(l => /^\[MSG:ERR/.test(l)).map(l => l.replace(/^\[MSG:ERR: ?|\]$/g, '')).join('；');
+    toast((why || r.err || '失败'));
+  }
+  return r;
+}
+async function cmds(lines, opt = {}) {
+  for (const l of lines) { const r = await cmd(l, opt); if (!r.ok) return r; }
+  return { ok: true };
+}
+
+function onLine(l) {
+  if (l[0] === '<' && l.endsWith('>')) return onStatus(l);
+  const c = link.cur;
+  if (l === 'ok') { if (c) link.done(true); return; }
+  let m;
+  if ((m = /^error:(\d+)/.exec(l))) { log(l, 'err'); if (c) link.done(false, l); return; }
+  if ((m = /^ALARM:(\d+)/.exec(l))) { M.alarm = +m[1]; log(l + ' ' + (ALARMS[m[1]] || ''), 'err'); renderBanner(); return; }
+  if (/^Grbl |^\[FluidNC/.test(l)) { log(l); M.resetAt = Date.now(); if (c) link.done(false, '控制器已复位'); if (M.job && !M.job.own) endJob('控制器已复位'); setTimeout(refresh, 300); return; }
+  if (c) c.lines.push(l);
+  if (l[0] === '{') {
+    try { const j = JSON.parse(l); if (j.v === 1) { onInfo(j); return; } } catch (e) { }
+  }
+  if (!(c && c.opt.quiet)) log(l, /^\[MSG:ERR/.test(l) ? 'err' : /^\[MSG:WARN/.test(l) ? 'warn' : '');
+}
+
+function onStatus(l) {
+  const parts = l.slice(1, -1).split('|');
+  const [st, sub] = parts[0].split(':');
+  const prev = M.state;
+  M.state = st; M.sub = sub || '';
+  let mpos = null, wpos = null, sd = null;
+  for (const p of parts.slice(1)) {
+    const i = p.indexOf(':'), k = p.slice(0, i), v = p.slice(i + 1);
+    if (k === 'MPos') mpos = v.split(',').map(Number);
+    else if (k === 'WPos') wpos = v.split(',').map(Number);
+    else if (k === 'WCO') M.wco = v.split(',').map(Number);
+    else if (k === 'SD') {  // "SD:12.34,/sd/f.gcode" while reading, "SD: f.gcode: Sent" once all lines are read
+      const j = v.indexOf(',');
+      sd = j >= 0 ? { pct: +v.slice(0, j), file: v.slice(j + 1) } : { pct: 100, file: v.replace(/: Sent$/, '').trim() };
+    }
+  }
+  if (!mpos && wpos) mpos = wpos.map((w, i) => w + (M.wco[i] || 0));
+  if (mpos) M.mpos = mpos;
+  // A job started here ends with the ack of its $SD/Run (see runFile).  One
+  // started elsewhere, or before the page was loaded, is active while the
+  // status carries the SD field, whatever the state: during a dwell or
+  // between moves it reads Idle.
+  M.sd = sd;
+  if (sd && !M.job) { M.job = { file: sd.file, own: false }; renderButtons(); }
+  else if (!sd && M.job && !M.job.own && (st === 'Idle' || st === 'Alarm')) endJob(st === 'Alarm' ? '报警' : '');
+  if (st !== 'Alarm') M.alarm = 0;
+  M.lastStatus = Date.now();
+  renderStatus();
+  if (prev !== st) { renderBanner(); renderButtons(); if (st === 'Idle' && prev) refresh(); }
+}
+
+function onInfo(j) { M.info = j; renderAll(); }
+
+let refreshing = null;
+function refresh() {
+  if (refreshing) return refreshing;
+  refreshing = cmd('$Cal/Json', { quiet: true, silent: true }).finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+// Status polling: auto-reports cover motion; poll while idle.
+setInterval(() => { if (link.ws && Date.now() - (M.lastStatus || 0) > 900) link.rt(63); }, 1000);
+
+// ---------------- Geometry helpers ----------------
+function gridPt(n) {  // 0-based serpentine from the top-left, as in the firmware
+  const g = M.info.grid, r = Math.floor(n / g.cols), k = n % g.cols;
+  const c = r % 2 === 0 ? k : g.cols - 1 - k;
+  return [c * g.px, (g.rows - 1 - r) * g.py];
+}
+function nPts() { return M.info ? M.info.grid.cols * M.info.grid.rows : 0; }
+function recorded(n) { return M.info && M.info.points.some(p => p[0] === n + 1); }
+function nextUnrec(from = 0) { const N = nPts(); for (let i = 0; i < N; i++) { const n = (from + i) % N; if (!recorded(n)) return n; } return -1; }
+function exits(p) {  // exit points in canvas coordinates
+  const t = p.rot * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+  const f = (X, Y) => [c * (X - p.ox) + s * (Y - p.oy), -s * (X - p.ox) + c * (Y - p.oy)];
+  return [f(0, 0), f(p.D, 0)];
+}
+function topLeftAnchor(p, H) {  // top-left grid point in the anchor frame
+  const t = p.rot * Math.PI / 180;
+  return [p.ox - Math.sin(t) * H, p.oy + Math.cos(t) * H];
+}
+const busy = () => M.state === 'Run' || M.state === 'Hold' || M.state === 'Door';
+const canMove = () => M.conn && (M.state === 'Idle' || M.state === 'Jog') && !M.job;
+
+// ---------------- Rendering ----------------
+let VIEW = { u: 1 };
+const svg = $('#cv');
+const Y = y => -y;
+function setConn(on) { M.conn = on; $('#conn').classList.toggle('on', on); $('#conn').title = on ? '已连接' : '未连接，正在重连…'; if (!on) { M.state = ''; renderStatus(); renderBanner(); renderButtons(); } }
+
+function renderStatus() {
+  const st = $('#st');
+  const names = { Idle: '空闲', Run: '运行', Hold: '暂停', Jog: '点动', Alarm: '报警', Door: '门', Check: '检查', Home: '归零', Sleep: '休眠', ConfigAlarm: '配置错误' };
+  const drawing = M.job && (M.state === 'Idle' || M.state === 'Run');  // Idle during a dwell or between moves
+  st.textContent = !M.conn ? '未连接' : drawing ? '绘图中' : (names[M.state] || M.state || '…') + (M.state === 'Hold' && M.sub === '1' ? '中…' : '');
+  st.className = 'badge ' + (!M.conn ? 'b-bad' : M.state === 'Alarm' || M.state === 'ConfigAlarm' ? 'b-bad' : M.state === 'Hold' ? 'b-warn' : drawing || M.state === 'Run' || M.state === 'Jog' ? 'b-acc' : 'b-ok');
+  const p = M.mpos;
+  $('#px').textContent = p ? fx(p[0]) : '—'; $('#py').textContent = p ? fx(p[1]) : '—'; $('#pz').textContent = p ? fx(p[2]) : '—';
+  renderPen();
+  renderRun();
+}
+
+function renderAll() {
+  const I = M.info;
+  const rb = $('#refb');
+  if (!I || !I.polargraph) { rb.textContent = I ? '未配置 Polargraph' : '—'; rb.className = 'badge b-bad'; }
+  else { rb.textContent = I.referenced ? '已定位' : '未定位'; rb.className = 'badge ' + (I.referenced ? 'b-ok' : 'b-warn'); }
+  renderBanner(); renderModel(); renderView(); renderCal(); renderButtons(); renderJobInfo();
+}
+
+function renderBanner() {
+  const b = $('#banner'), I = M.info;
+  let h = '';
+  if (M.conn && (M.state === 'Alarm' || M.alarm)) {
+    h = `<div class="banner bad"><h3>报警${M.alarm ? ' ' + M.alarm : ''}</h3><p>${esc(ALARMS[M.alarm] || '机器处于报警状态。')}查明原因后解锁或复位。</p><div class="row"><button data-act="unlock" class="pri">解锁 ($X)</button><button data-act="reset">复位</button></div></div>`;
+  } else if (M.state === 'ConfigAlarm') {
+    h = `<div class="banner bad"><h3>配置错误</h3><p>配置文件有误，请到“终端”查看启动日志。</p></div>`;
+  } else if (I && I.polargraph && !I.referenced && M.conn) {
+    h = `<div class="banner warn"><h3>未定位：画图被禁止</h3><p>把笔尖点动到参考点（<b class="num">X${fx(I.ref[0], 1)} Y${fx(I.ref[1], 1)}</b>，默认是网格左上角），然后点“设为参考点”。开机时笔若就停在参考点上，直接点即可。</p><div class="row"><button data-act="ref" class="pri">设为参考点</button></div></div>`;
+  }
+  b.innerHTML = h;
+}
+
+function renderModel() {
+  const I = M.info, e = $('#model');
+  if (!I || !I.polargraph) { e.innerHTML = '<dt>—</dt><dd></dd>'; return; }
+  const p = I.params, a = I.area;
+  const rows = [
+    ['网格', `${I.grid.cols} × ${I.grid.rows}，间距 ${fx(I.grid.px, 1)} × ${fx(I.grid.py, 1)} mm`],
+    ['工作区', `X ${fx(a[0], 1)}…${fx(a[2], 1)}，Y ${fx(a[1], 1)}…${fx(a[3], 1)}`],
+    ['参考点', `X ${fx(I.ref[0], 1)} Y ${fx(I.ref[1], 1)}`],
+    ['出线点间距', fx(p.D, 2) + ' mm'],
+    ['原点 (锚点系)', `${fx(p.ox, 2)}, ${fx(p.oy, 2)}`],
+    ['旋转', fx(p.rot, 4) + '°'],
+    ['左绳 c / a / b', `${fx(p.c[0], 2)} / ${fx(p.a[0], 5)} / ${fx(p.b[0], 2)}`],
+    ['右绳 c / a / b', `${fx(p.c[1], 2)} / ${fx(p.a[1], 5)} / ${fx(p.b[1], 2)}`],
+  ];
+  e.innerHTML = rows.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+}
+
+function viewBounds() {
+  const I = M.info, a = I.area;
+  let x0 = a[0], y0 = a[1], x1 = a[2], y1 = a[3];
+  const inc = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+  if (S.view === 'full') { for (const e of exits(I.params)) inc(e[0], e[1]); }
+  if (JOB && JOB.b) { inc(JOB.b[0], JOB.b[1]); inc(JOB.b[2], JOB.b[3]); }
+  if (M.mpos && S.view === 'full') inc(M.mpos[0], M.mpos[1]);
+  const pad = Math.max(x1 - x0, y1 - y0) * 0.06 + 10;
+  return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+}
+
+function renderView() {
+  const I = M.info;
+  if (!I || !I.polargraph) { $('#lyBase').innerHTML = ''; return; }
+  const [x0, y0, x1, y1] = viewBounds();
+  svg.setAttribute('viewBox', `${x0} ${-y1} ${x1 - x0} ${y1 - y0}`);
+  const cw = svg.clientWidth || 600, ch = svg.clientHeight || 400;
+  const u = VIEW.u = Math.max((x1 - x0) / cw, (y1 - y0) / ch);  // mm per pixel
+  VIEW.box = [x0, y0, x1, y1];
+  const a = I.area, g = I.grid, fs = 11 * u;
+  let h = '';
+  // grid lines (faint) and the work area
+  for (let c = 0; c < g.cols; c++) h += `<line x1="${c * g.px}" y1="${Y(0)}" x2="${c * g.px}" y2="${Y((g.rows - 1) * g.py)}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`;
+  for (let r = 0; r < g.rows; r++) h += `<line x1="0" y1="${Y(r * g.py)}" x2="${(g.cols - 1) * g.px}" y2="${Y(r * g.py)}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`;
+  h += `<rect x="${a[0]}" y="${Y(a[3])}" width="${a[2] - a[0]}" height="${a[3] - a[1]}" fill="none" stroke="var(--area)" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>`;
+  // exit points
+  const ex = exits(I.params);
+  for (const e of ex) h += `<circle cx="${e[0]}" cy="${Y(e[1])}" r="${5 * u}" fill="var(--fg)"/>`;
+  // reference point
+  const [rx, ry] = I.ref, d = 7 * u;
+  h += `<path d="M${rx} ${Y(ry) - d}L${rx + d} ${Y(ry)}L${rx} ${Y(ry) + d}L${rx - d} ${Y(ry)}Z" fill="none" stroke="var(--warn)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  // grid points
+  const showNums = I.calibrating || TAB === 'cal';
+  for (let n = 0; n < nPts(); n++) {
+    const [x, y] = gridPt(n), rec = recorded(n), tgt = showNums && n === W.target;
+    h += `<circle cx="${x}" cy="${Y(y)}" r="${(tgt ? 6 : 4) * u}" fill="${rec ? 'var(--rec)' : 'var(--panel)'}" stroke="${tgt ? 'var(--acc)' : rec ? 'var(--rec)' : 'var(--mute)'}" stroke-width="${tgt ? 2.5 : 1.5}" vector-effect="non-scaling-stroke"/>`;
+    if (showNums) h += `<text x="${x + 7 * u}" y="${Y(y) - 7 * u}" font-size="${fs}" fill="var(--mute)">${n + 1}</text>`;
+  }
+  $('#lyBase').innerHTML = h;
+  renderResiduals();
+  renderJob();
+  renderPen();
+}
+
+function renderResiduals() {
+  const I = M.info, ly = $('#lyRes');
+  if (!I || !I.result || TAB !== 'cal') { ly.innerHTML = ''; return; }
+  const r = I.result, maxE = Math.max(1e-6, ...r.errors.map(e => Math.hypot(e[1], e[2])));
+  const k = 0.35 * Math.min(I.grid.px, I.grid.py) / maxE, u = VIEW.u;
+  let h = '';
+  for (const [n, dx, dy] of r.errors) {
+    const [x, y] = gridPt(n - 1), x2 = x + dx * k, y2 = y + dy * k;
+    const ang = Math.atan2(Y(y2) - Y(y), x2 - x), L = 7 * u;
+    h += `<line x1="${x}" y1="${Y(y)}" x2="${x2}" y2="${Y(y2)}" stroke="var(--res)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    h += `<path d="M${x2} ${Y(y2)}L${x2 - L * Math.cos(ang - .4)} ${Y(y2) - L * Math.sin(ang - .4)}M${x2} ${Y(y2)}L${x2 - L * Math.cos(ang + .4)} ${Y(y2) - L * Math.sin(ang + .4)}" stroke="var(--res)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  }
+  const [x0, y0] = VIEW.box;
+  h += `<text x="${x0 + 8 * u}" y="${Y(y0) - 8 * u}" font-size="${11 * u}" fill="var(--res)">残差箭头放大 ${k >= 10 ? Math.round(k) : fx(k, 1)} 倍</text>`;
+  ly.innerHTML = h;
+}
+
+function renderPen() {
+  const I = M.info, ly = $('#lyPen');
+  if (!I || !I.polargraph || !M.mpos) { ly.innerHTML = ''; return; }
+  const [x, y] = M.mpos, u = VIEW.u, ex = exits(I.params);
+  let h = '';
+  for (const e of ex) h += `<line x1="${e[0]}" y1="${Y(e[1])}" x2="${x}" y2="${Y(y)}" stroke="var(--cord)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  const r = 7 * u;
+  h += `<circle cx="${x}" cy="${Y(y)}" r="${r}" fill="none" stroke="var(--pen)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  h += `<path d="M${x - 2 * r} ${Y(y)}H${x + 2 * r}M${x} ${Y(y) - 2 * r}V${Y(y) + 2 * r}" stroke="var(--pen)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  ly.innerHTML = h;
+}
+
+function renderButtons() {
+  const mv = canMove() && !!M.info && M.info.polargraph;
+  $$('#jogBox button').forEach(b => b.disabled = !(M.conn && (mv || b.dataset.j === 'cancel')));
+  $$('#bGo,#bGoRef,#bGoOrigin,#bGoto,#bCross').forEach(b => b.disabled = !mv);
+  $$('#bPenUp,#bPenDown').forEach(b => b.disabled = !(M.conn && (M.state === 'Idle' || M.state === 'Jog') && !M.job));
+  $('#bHold').disabled = !M.conn; $('#bResume').disabled = !M.conn; $('#bStop').disabled = !M.conn; $('#bUnlock').disabled = !M.conn;
+  $('#bUpRun').disabled = !(JOB && JOB.file && M.conn && M.state === 'Idle' && !M.job && M.info && M.info.referenced);
+}
+
+// ---------------- Tabs, view, jog ----------------
+let TAB = 'ctl';
+function setTab(t) {
+  TAB = t;
+  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $$('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + t));
+  placeJog();
+  if (t === 'draw') listFiles();
+  renderView();
+  if (t === 'term') { const l = $('#log'); l.scrollTop = l.scrollHeight; }
+}
+$$('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+$$('[data-view]').forEach(b => b.onclick = () => { S.view = b.dataset.view; saveS(); $$('[data-view]').forEach(x => x.classList.toggle('on', x === b)); renderView(); });
+$$('[data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === S.view));
+
+const jogBox = $('#tJog').content.firstElementChild.cloneNode(true);
+jogBox.id = 'jogBox';
+function placeJog() {
+  const home = TAB === 'cal' && W.step === 2 ? $('#jogHome-cal') : $('#jogHome-ctl');
+  if (jogBox.parentNode !== home) home.appendChild(jogBox);
+}
+function setStep(v) { S.step = v; saveS(); $$('#stepChips button', jogBox).forEach(b => b.classList.toggle('on', +b.dataset.st === v)); }
+$$('#stepChips button', jogBox).forEach(b => b.onclick = () => setStep(+b.dataset.st));
+setStep(S.step);
+function jog(dx, dy) {
+  if (!canMove()) return;
+  const s = S.step;
+  let line = '$J=G91G21';
+  if (dx) line += 'X' + (dx * s);
+  if (dy) line += 'Y' + (dy * s);
+  cmd(line + 'F' + S.jogFeed, { quiet: true });
+}
+$$('[data-j]', jogBox).forEach(b => b.onclick = () => {
+  if (b.dataset.j === 'cancel') return link.rt(0x85);
+  const [dx, dy] = b.dataset.j.split(',').map(Number);
+  jog(dx, dy);
+});
+$('#bPenUp', jogBox).onclick = () => cmd(S.penUp);
+$('#bPenDown', jogBox).onclick = () => cmd(S.penDown);
+document.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const k = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+  if (k) { e.preventDefault(); jog(k[0], k[1]); }
+});
+
+// Pen up, wait for it (a jog is refused while the Z move runs), then move.
+const penUpWait = () => [S.penUp, 'G4P0'];
+function moveTo(x, y) {
+  if (!canMove()) return;
+  return cmds(penUpWait().concat([`$J=G53G90G21X${fx(x, 3)}Y${fx(y, 3)}F${S.jogFeed}`]));
+}
+$('#bGo').onclick = () => { const x = parseFloat($('#gx').value), y = parseFloat($('#gy').value); if (isFinite(x) && isFinite(y)) moveTo(x, y); else toast('请填写 X 和 Y'); };
+$('#bGoRef').onclick = () => M.info && moveTo(M.info.ref[0], M.info.ref[1]);
+$('#bGoOrigin').onclick = () => moveTo(0, 0);
+
+// click / hover on the canvas
+function svgPt(ev) {
+  const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  return [q.x, -q.y];
+}
+svg.addEventListener('mousemove', e => { if (!M.info) return; const [x, y] = svgPt(e); $('#hover').textContent = `X ${fx(x, 1)}  Y ${fx(y, 1)}`; });
+svg.addEventListener('mouseleave', () => $('#hover').textContent = '');
+svg.addEventListener('click', e => {
+  if (!M.info || !M.info.polargraph) return;
+  const [x, y] = svgPt(e);
+  if (TAB === 'cal' && W.step === 2 && M.info.calibrating) {  // pick the nearest grid point
+    let best = -1, bd = Infinity;
+    for (let n = 0; n < nPts(); n++) { const [gx, gy] = gridPt(n), d = Math.hypot(gx - x, gy - y); if (d < bd) { bd = d; best = n; } }
+    if (bd < 25 * VIEW.u) { W.target = best; renderCal(); renderView(); return; }
+  }
+  if ($('#clickGo').checked) moveTo(x, y);
+});
+window.addEventListener('resize', () => renderView());
+
+// header buttons and banner actions
+$('#bHold').onclick = () => link.rt(33);
+$('#bResume').onclick = () => link.rt(126);
+$('#bStop').onclick = () => safeStop();
+$('#bUnlock').onclick = () => cmd('$X');
+$('#banner').addEventListener('click', e => {
+  const a = e.target.dataset.act;
+  if (a === 'unlock') cmd('$X');
+  else if (a === 'reset') link.rt(0x18);
+  else if (a === 'ref') cmd('$Cal/Ref').then(refresh);
+});
+// Feed hold first so that the reset does not lose position, then pen up.
+async function safeStop() {
+  if (M.state === 'Jog') { link.rt(0x85); return; }
+  M.stopping = Date.now();
+  if (M.job || M.state === 'Run' || M.state === 'Hold') {
+    // Feed hold (from Idle it is Hold:0 at once), then wait for a report
+    // sent after it: a stale Idle may predate the next move of the job.
+    const t0 = Date.now();
+    link.rt(33);
+    for (let i = 0; i < 100; i++) {
+      link.rt(63); await sleep(100);
+      if (M.lastStatus > t0 && ((M.state === 'Hold' && M.sub === '0') || (M.state === 'Idle' && !M.job) || M.state === 'Alarm')) break;
+    }
+  }
+  const t1 = Date.now();
+  link.rt(0x18);
+  // Lift the pen once the reset is through; a line sent before it is lost.
+  for (let i = 0; i < 30 && M.resetAt < t1; i++) await sleep(100);
+  await sleep(200);
+  link.failAll('已停止');
+  cmd(S.penUp, { silent: true });
+}
+
+// ---------------- Calibration wizard ----------------
+const W = { step: 1, target: 0, mode: 'auto', lastFill: '' };
+$$('#steps button').forEach(b => b.onclick = () => setStepW(+b.dataset.step));
+function setStepW(s) { W.step = s; renderCal(); placeJog(); renderView(); }
+
+function fillSetup(force) {
+  const I = M.info;
+  if (!I || !I.polargraph) return;
+  const key = JSON.stringify([I.grid, I.params, I.margin]);
+  if (!force && key === W.lastFill) return;
+  W.lastFill = key;
+  const g = I.grid, H = (g.rows - 1) * g.py, tl = topLeftAnchor(I.params, H);
+  $('#sCols').value = g.cols; $('#sRows').value = g.rows; $('#sPx').value = +fx(g.px, 2); $('#sPy').value = +fx(g.py, 2);
+  $('#sD').value = +fx(I.params.D, 1); $('#sMargin').value = +fx(I.margin, 1);
+  $('#sHx').value = +fx(tl[0], 1); $('#sVy').value = +fx(-tl[1], 1);
+}
+$('#bSetupLoad').onclick = () => fillSetup(true);
+$('#bSetup').onclick = async () => {
+  const I = M.info; if (!I) return;
+  const v = id => parseFloat($(id).value);
+  const cols = v('#sCols'), rows = v('#sRows'), px = v('#sPx'), py = v('#sPy'), D = v('#sD'), mg = v('#sMargin'), hx = v('#sHx'), vy = v('#sVy');
+  if (![cols, rows, px, py, D, mg, hx, vy].every(isFinite)) return toast('请把各项填完整');
+  const reset = $('#sReset').checked, th = reset ? 0 : I.params.rot * Math.PI / 180, H = (rows - 1) * py;
+  const ox = hx + Math.sin(th) * H, oy = -vy - Math.cos(th) * H;
+  let line = `$Cal/Setup=cols=${cols},rows=${rows},pitch_x=${px},pitch_y=${py},margin=${mg},D=${D},ox=${fx(ox, 3)},oy=${fx(oy, 3)}`;
+  if (reset) line += ',rotation=0,reset=1';
+  const r = await cmd(line);
+  await refresh();
+  if (r.ok) { $('#sReset').checked = false; toast('已应用。确认笔尖在参考点上后点“设为参考点”'); }
+};
+
+function renderCal() {
+  const I = M.info;
+  $$('[data-s]').forEach(d => d.style.display = +d.dataset.s === W.step ? '' : 'none');
+  $$('#steps button').forEach(b => { b.classList.toggle('on', +b.dataset.step === W.step); });
+  if (!I || !I.polargraph) return;
+  fillSetup(false);
+  $('#steps [data-step="2"]').classList.toggle('done', I.points.length === nPts());
+  $('#steps [data-step="3"]').classList.toggle('done', !!(I.result && I.result.accepted));
+  $('#calIdle').style.display = I.calibrating ? 'none' : '';
+  $('#calRun').style.display = I.calibrating ? '' : 'none';
+  const N = nPts();
+  if (W.target >= N) W.target = 0;
+  const [tx, ty] = gridPt(W.target), rec = recorded(W.target);
+  $('#tName').textContent = '#' + (W.target + 1);
+  $('#tXY').textContent = `X ${fx(tx, 1)}  Y ${fx(ty, 1)}`;
+  const ts = $('#tState'); ts.textContent = rec ? '已记录' : '未记录'; ts.className = 'badge ' + (rec ? 'b-ok' : '');
+  $('#bRecord').textContent = rec ? '重新记录' : '记录';
+  $('#bDel').disabled = !rec;
+  $('#recCount').textContent = I.points.length + '/' + N;
+  $('#pts').innerHTML = Array.from({ length: N }, (_, n) => `<button data-n="${n}" class="${recorded(n) ? 'rec' : ''} ${n === W.target ? 'tgt' : ''}">${n + 1}</button>`).join('');
+  $('#bToSolve').disabled = I.points.length < 5;
+  $('#autoGo').checked = S.autoGo;
+  $('#crossSize').value = S.crossSize;
+  renderSolve(); renderSave();
+}
+$('#pts').addEventListener('click', e => { const n = e.target.dataset.n; if (n != null) { W.target = +n; renderCal(); renderView(); } });
+$('#bPrev').onclick = () => { W.target = (W.target - 1 + nPts()) % nPts(); renderCal(); renderView(); };
+$('#bNext').onclick = () => { W.target = (W.target + 1) % nPts(); renderCal(); renderView(); };
+$('#autoGo').onchange = e => { S.autoGo = e.target.checked; saveS(); };
+$('#bCalStart').onclick = async () => {
+  if (M.info.points.length && !confirm('开始新的标定会清空已记录的点，继续吗？')) return;
+  const r = await cmd('$Cal/Start'); await refresh();
+  if (r.ok) { W.target = 0; renderCal(); renderView(); }
+};
+$('#bImport').onclick = async () => { const r = await cmd('$Cal/Import'); await refresh(); if (r.ok) { toast('已导入，可以直接求解'); setStepW(3); } };
+$('#bAbort').onclick = async () => { await cmd('$Cal/Abort'); refresh(); };
+$('#bGoto').onclick = () => gotoTarget();
+async function gotoTarget() {
+  if (!canMove()) return;
+  await cmds(penUpWait().concat(['$Cal/Goto=' + (W.target + 1)]));
+}
+$('#bRecord').onclick = async () => {
+  if (M.state !== 'Idle') return toast('等机器停稳再记录');
+  const n = W.target;
+  const r = await cmd('$Cal/Record=' + (n + 1));
+  await refresh();
+  if (!r.ok) return;
+  const nx = nextUnrec(n);
+  if (nx >= 0) { W.target = nx; renderCal(); renderView(); if (S.autoGo) gotoTarget(); }
+  else toast('全部点已记录，可以求解了');
+};
+$('#bDel').onclick = async () => { await cmd('$Cal/Delete=' + (W.target + 1)); refresh(); };
+$('#bToSolve').onclick = () => setStepW(3);
+
+$$('#mode button').forEach(b => b.onclick = () => { W.mode = b.dataset.mode; $$('#mode button').forEach(x => x.classList.toggle('on', x === b)); });
+$('#bSolve').onclick = async () => {
+  $('#bSolve').disabled = true;
+  const r = await cmd('$Cal/Solve=' + W.mode, { timeout: 120000 });
+  $('#bSolve').disabled = false;
+  W.solveLines = r.lines;
+  await refresh();
+  if (r.ok && !(M.info && M.info.result)) {
+    const why = r.lines.filter(l => /ERR|WARN/.test(l)).map(l => l.replace(/^\[MSG:\w+: ?|\]$/g, '')).join('；');
+    $('#solveOut').innerHTML = `<div class="msg bad">求解失败：${esc(why || '见终端')}</div>`;
+  }
+};
+function renderSolve() {
+  const I = M.info, out = $('#solveOut');
+  if (!I || !I.result) {
+    if (!W.solveLines) out.innerHTML = I && I.points.length < 5 ? '<div class="msg">至少需要 5 个点。</div>' : '';
+    return;
+  }
+  const r = I.result;
+  const verdict = r.accepted
+    ? `<div class="msg ok"><b>通过验收</b>：RMS ${fx(r.rms, 3)} mm（验收线 ${fx(I.rms_limit, 2)} mm）。</div>`
+    : `<div class="msg bad"><b>未通过验收</b>：${esc(diag(r.message))}</div>`;
+  let h = verdict;
+  h += `<dl class="kv num"><dt>模型</dt><dd>${r.n_params} 参数${r.quadratic ? '（含卷绕项）' : ''}，迭代 ${r.iterations} 次</dd>`;
+  if (r.rms_linear != null) h += `<dt>8 参数 RMS</dt><dd>${fx(r.rms_linear, 3)} mm（超过验收线，已启用卷绕项）</dd>`;
+  h += `<dt>RMS</dt><dd>${fx(r.rms, 3)} mm</dd><dt>最大误差</dt><dd>${fx(r.max, 3)} mm（#${r.worst}）</dd>`;
+  h += `<dt>出线点间距</dt><dd>${fx(r.params.D, 2)} mm</dd><dt>旋转</dt><dd>${fx(r.params.rot, 4)}°</dd>`;
+  h += `<dt>a 左 / 右</dt><dd>${fx(r.params.a[0], 5)} / ${fx(r.params.a[1], 5)}</dd></dl>`;
+  for (const w of r.warnings) h += `<div class="msg warn">${esc(w)}</div>`;
+  h += '<h4>各点误差（点一行可跳到该点重新采集）</h4><table class="num"><thead><tr><th>点</th><th>dx</th><th>dy</th><th>误差 mm</th></tr></thead><tbody>';
+  for (const [n, dx, dy] of r.errors) h += `<tr data-n="${n - 1}" class="${n === r.worst && !r.accepted ? 'worst' : ''}"><td>#${n}</td><td>${fx(dx, 3)}</td><td>${fx(dy, 3)}</td><td>${fx(Math.hypot(dx, dy), 3)}</td></tr>`;
+  h += '</tbody></table><div class="row" style="margin-top:12px">';
+  h += r.accepted ? '<button id="bApply" class="pri">应用新参数</button>' : '<button id="bApply" class="danger">仍然应用（不推荐）</button>';
+  h += '</div>';
+  out.innerHTML = h;
+  $('#bApply').onclick = async () => {
+    if (!r.accepted && !confirm('结果未通过验收，确定要应用吗？')) return;
+    const res = await cmd('$Cal/Apply' + (r.accepted ? '' : '=force'));
+    await refresh();
+    if (res.ok) { W.applied = true; setStepW(4); }
+  };
+  $$('tbody tr', out).forEach(tr => tr.onclick = () => { W.target = +tr.dataset.n; setStepW(2); });
+}
+function diag(msg) {
+  let m = /Point #(\d+) does not fit/.exec(msg || '');
+  if (m) return `第 #${m[1]} 点和其他点对不上：重新对准这个点，重新记录后再求解。`;
+  if (/large at most points/.test(msg || '')) return '大多数点误差都大：检查是否丢步、绳子在卷筒上打滑、出线点是否晃动。';
+  return msg || '';
+}
+function renderSave() {
+  const I = M.info, e = $('#saveState');
+  if (!I) return;
+  e.innerHTML = W.applied
+    ? '<div class="msg ok">新参数已生效。保存到配置文件后，下次开机也会使用。</div>'
+    : I.calibrating ? '<div class="msg">还没有应用新参数：先在第 3 步求解并应用。</div>' : '';
+}
+$('#bSave').onclick = async () => { const r = await cmd('$Cal/Save'); if (r.ok) { W.applied = false; toast('已保存'); renderSave(); } };
+$('#bExport').onclick = async () => { const r = await cmd('$Cal/Export'); if (r.ok) toast('已导出到 polargraph_cal.csv'); };
+$('#crossSize').onchange = e => { S.crossSize = parseFloat(e.target.value) || 5; saveS(); };
+$('#bCross').onclick = async () => {
+  const I = M.info;
+  if (!I.referenced) return toast('先定位');
+  if (!confirm('将落笔，在每个网格点画一个十字。确认纸已就位？')) return;
+  const s = S.crossSize, f = S.drawFeed, L = [];
+  for (let n = 0; n < nPts(); n++) {
+    const [x, y] = gridPt(n);
+    L.push(S.penUp, `G53G0X${fx(x - s, 3)}Y${fx(y, 3)}`, S.penDown, `G53G1X${fx(x + s, 3)}F${f}`, S.penUp,
+      `G53G0X${fx(x, 3)}Y${fx(y - s, 3)}`, S.penDown, `G53G1Y${fx(y + s, 3)}F${f}`);
+  }
+  L.push(S.penUp, `G53G0X${fx(I.ref[0], 3)}Y${fx(I.ref[1], 3)}`);
+  const r = await cmds(['G90G21'].concat(L));
+  if (r.ok) toast('十字已全部下发');
+};
+
+// ---------------- Drawing jobs ----------------
+let JOB = null;
+$$('#stor button').forEach(b => b.onclick = () => { S.stor = b.dataset.stor; saveS(); $$('#stor button').forEach(x => x.classList.toggle('on', x === b)); listFiles(); });
+$$('#stor button').forEach(x => x.classList.toggle('on', x.dataset.stor === S.stor));
+
+// Parses G-code into a preview path and the extent of every XY move.
+function parseGcode(text) {
+  let x = 0, y = 0, abs = true, mm = true, mot = 0, known = false;
+  const draw = [], trav = [], b = [Infinity, Infinity, -Infinity, -Infinity];
+  let nDraw = 0, lines = 0, last = null;
+  const inc = (px, py) => { if (px < b[0]) b[0] = px; if (px > b[2]) b[2] = px; if (py < b[1]) b[1] = py; if (py > b[3]) b[3] = py; };
+  const add = (arr, x0, y0, x1, y1) => {
+    const k = arr === draw ? 'd' : 't';
+    if (!last || last.k !== k || last.x !== x0 || last.y !== y0) arr.push('M' + x0.toFixed(2) + ' ' + (-y0).toFixed(2));
+    arr.push('L' + x1.toFixed(2) + ' ' + (-y1).toFixed(2));
+    last = { k, x: x1, y: y1 };
+  };
+  for (let raw of text.split('\n')) {
+    lines++;
+    const l = raw.replace(/\(.*?\)/g, '').replace(/;.*/, '').toUpperCase();
+    if (!/[GXYIJR]/.test(l)) continue;
+    const w = {};
+    let g53 = false;
+    for (const m of l.matchAll(/([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g)) {
+      const k = m[1], v = parseFloat(m[2]);
+      if (k === 'G') {
+        if (v === 0 || v === 1 || v === 2 || v === 3) mot = v;
+        else if (v === 90) abs = true; else if (v === 91) abs = false;
+        else if (v === 20) mm = false; else if (v === 21) mm = true;
+        else if (v === 53) g53 = true;
+      } else w[k] = v;
+    }
+    if (w.X == null && w.Y == null) continue;
+    const s = mm ? 1 : 25.4, off = g53 ? [0, 0] : M.wco;
+    const cx = x, cy = y;
+    let nx = w.X == null ? x : (abs ? w.X * s + off[0] : x + w.X * s);
+    let ny = w.Y == null ? y : (abs ? w.Y * s + off[1] : y + w.Y * s);
+    if (!known) { x = nx; y = ny; known = true; inc(nx, ny); continue; }  // start point unknown
+    if (mot === 2 || mot === 3) {
+      let ox, oy;
+      if (w.R != null) {  // radius form
+        const r = w.R * s, dx = nx - cx, dy = ny - cy, d = Math.hypot(dx, dy);
+        const hh = Math.sqrt(Math.max(0, r * r - d * d / 4)) * ((mot === 2) !== (r < 0) ? -1 : 1);
+        ox = cx + dx / 2 - hh * dy / d; oy = cy + dy / 2 + hh * dx / d;
+      } else { ox = cx + (w.I || 0) * s; oy = cy + (w.J || 0) * s; }
+      const r = Math.hypot(cx - ox, cy - oy);
+      let a0 = Math.atan2(cy - oy, cx - ox), a1 = Math.atan2(ny - oy, nx - ox);
+      let sw = a1 - a0;
+      if (mot === 2) { if (sw >= 0) sw -= 2 * Math.PI; } else { if (sw <= 0) sw += 2 * Math.PI; }
+      const n = Math.max(2, Math.ceil(Math.abs(sw) * r / 2));
+      let px = cx, py = cy;
+      for (let i = 1; i <= n; i++) {
+        const a = a0 + sw * i / n, qx = i === n ? nx : ox + r * Math.cos(a), qy = i === n ? ny : oy + r * Math.sin(a);
+        add(draw, px, py, qx, qy); inc(qx, qy); px = qx; py = qy;
+      }
+      nDraw++;
+    } else {
+      add(mot === 0 ? trav : draw, cx, cy, nx, ny);
+      if (mot !== 0) nDraw++;
+      inc(nx, ny);
+    }
+    x = nx; y = ny;
+  }
+  return { draw: draw.join(''), trav: trav.join(''), b: isFinite(b[0]) ? b : null, nDraw, lines };
+}
+function fits(b) {
+  const a = M.info && M.info.area, e = 1e-3;
+  return a && b && b[0] >= a[0] - e && b[1] >= a[1] - e && b[2] <= a[2] + e && b[3] <= a[3] + e;
+}
+function setJob(name, text, file) {
+  const p = parseGcode(text);
+  JOB = Object.assign(p, { name, file });
+  renderJobInfo(); renderView(); renderButtons();
+}
+$('#file').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => setJob(f.name, rd.result, f);
+  rd.readAsText(f);
+};
+function renderJobInfo() {
+  const e = $('#jobInfo');
+  if (!JOB) { e.innerHTML = ''; return; }
+  const b = JOB.b, ok = fits(b);
+  let h = `<div class="msg ${!b ? 'warn' : ok ? 'ok' : 'bad'}"><b>${esc(JOB.name)}</b><br>`;
+  if (!b) h += '没有找到 XY 移动。';
+  else {
+    h += `<span class="num">范围 X ${fx(b[0], 1)}…${fx(b[2], 1)}，Y ${fx(b[1], 1)}…${fx(b[3], 1)}（${fx(b[2] - b[0], 0)} × ${fx(b[3] - b[1], 0)} mm），${JOB.nDraw} 段绘制</span><br>`;
+    h += ok ? '完全在工作区内。' : '<b>超出工作区</b>：运行到越界的那一步会报警停下。请在生成 G-code 时缩放或平移。';
+  }
+  e.innerHTML = h + '</div>';
+  if (JOB.file === null) e.innerHTML += '<p class="hint">这是卡上的文件，可在下方列表点“运行”。</p>';
+}
+function renderJob() {
+  const ly = $('#lyJob');
+  if (!JOB || !JOB.b) { ly.innerHTML = ''; return; }
+  const b = JOB.b, bad = !fits(b);
+  ly.innerHTML = `<path d="${JOB.trav}" fill="none" stroke="var(--trav)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` +
+    `<path d="${JOB.draw}" fill="none" stroke="var(--path)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>` +
+    `<rect x="${b[0]}" y="${-b[3]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" fill="none" stroke="${bad ? 'var(--bad)' : 'var(--ok)'}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+}
+const safeName = n => n.replace(/[^\w.\-]+/g, '_');
+$('#bUpRun').onclick = async () => {
+  if (!JOB || !JOB.file) return;
+  if (!fits(JOB.b) && !confirm('图形超出工作区，运行到越界处会报警停下。仍然开始？')) return;
+  const name = safeName(JOB.name), sd = S.stor === 'sd';
+  const fd = new FormData();
+  fd.append('path', '/');
+  fd.append('/' + name + 'S', JOB.file.size);
+  fd.append('myfile[]', JOB.file, name);
+  $('#upProg').style.display = '';
+  const ok = await new Promise(res => {
+    const x = new XMLHttpRequest();
+    x.open('POST', sd ? '/upload' : '/files');
+    x.upload.onprogress = e => { if (e.lengthComputable) { $('#upProg i').style.width = (100 * e.loaded / e.total) + '%'; $('#upTxt').textContent = `上传中 ${Math.round(100 * e.loaded / e.total)}%`; } };
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { } res(x.status === 200 && (!j.status || /ok/i.test(j.status)) ? true : (j.status || 'HTTP ' + x.status)); };
+    x.onerror = () => res('网络错误');
+    x.send(fd);
+  });
+  $('#upProg').style.display = 'none';
+  if (ok !== true) return toast('上传失败：' + ok);
+  listFiles();
+  runFile('/' + name);
+};
+// The firmware acks $SD/Run (and $LocalFS/Run) when the job is over: ok
+// when it ran to the end, error when it failed.  Until then the channel takes
+// no other line, so this command has no timeout and the page's other commands
+// wait in the queue.
+async function runFile(path) {
+  if (M.job) return toast('已有绘图任务在运行');
+  M.stopping = 0;
+  const job = M.job = { file: path, own: true };
+  renderStatus(); renderButtons();
+  toast('开始绘图');
+  const r = await cmd((S.stor === 'sd' ? '$SD/Run=' : '$LocalFS/Run=') + path, { timeout: 0, silent: true });
+  if (M.job !== job) return;
+  if (r.err === '连接已断开') { job.own = false; return; }  // still running; follow it by its status
+  const why = r.lines.filter(l => /^\[MSG:ERR/.test(l)).map(l => l.replace(/^\[MSG:ERR: ?|\]$/g, '')).join('；');
+  endJob(r.ok ? '' : why || r.err || '失败');
+}
+function endJob(why) {
+  const name = M.job.file.replace(/^.*\//, '');
+  M.job = null;
+  if (Date.now() - M.stopping < 10000) toast('已停止：' + name);
+  else if (why) toast(`绘图中断（${why}）：` + name);
+  else toast('绘图完成：' + name);
+  renderStatus(); renderButtons();
+}
+function renderRun() {
+  const box = $('#runBox');
+  if (!box) return;
+  const j = M.job;
+  box.style.display = j ? '' : 'none';
+  if (!j) return;
+  const pct = M.sd ? M.sd.pct : 0;
+  $('#runBar').style.width = pct + '%';
+  $('#runTxt').textContent = `${(M.sd ? M.sd.file : j.file).replace(/^.*\//, '')}  ${fx(pct, 1)}%` + (M.state === 'Hold' ? '  已暂停' : '');
+}
+$('#bRunHold').onclick = () => link.rt(33);
+$('#bRunResume').onclick = () => link.rt(126);
+$('#bRunStop').onclick = () => { if (confirm('停止绘图？')) safeStop(); };
+async function listFiles() {
+  const e = $('#files');
+  try {
+    const r = await fetch((S.stor === 'sd' ? '/upload' : '/files') + '?path=/&dontlist=no');
+    const j = await r.json();
+    const fs = (j.files || []).filter(f => f.size !== '-1' && f.size !== -1 && /\.(gcode|gc|nc|ngc|g|txt)$/i.test(f.name));
+    e.innerHTML = fs.length ? fs.map(f => `<div class="row" style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(f.name)} <span class="mute">${esc(f.size)}</span></span><button class="sm" data-prev="${esc(f.name)}">预览</button><button class="sm" data-run="${esc(f.name)}">运行</button></div>`).join('') : `<span class="mute">${j.status && !/ok/i.test(j.status) ? esc(j.status) : '没有 G-code 文件'}</span>`;
+  } catch (err) { e.innerHTML = '<span class="mute">无法读取文件列表</span>'; }
+}
+$('#bList').onclick = listFiles;
+$('#files').addEventListener('click', async e => {
+  const run = e.target.dataset.run, prev = e.target.dataset.prev;
+  if (run) { if (!M.info.referenced) return toast('先定位'); if (confirm('运行 ' + run + '？')) runFile('/' + run); }
+  if (prev) {
+    try {
+      const r = await fetch((S.stor === 'sd' ? '/sd/' : '/flash/') + encodeURIComponent(prev));
+      if (!r.ok) throw 0;
+      setJob(prev, await r.text(), null);
+    } catch (err) { toast('无法读取文件'); }
+  }
+});
+
+// ---------------- Terminal and settings ----------------
+const logEl = $('#log');
+function log(t, cls) {
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = t;
+  const stick = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 20;
+  logEl.appendChild(d);
+  while (logEl.childNodes.length > 500) logEl.removeChild(logEl.firstChild);
+  if (stick) logEl.scrollTop = logEl.scrollHeight;
+}
+const hist = []; let hi = 0;
+function sendTyped() {
+  const v = $('#cmd').value.trim();
+  if (!v) return;
+  hist.push(v); hi = hist.length; $('#cmd').value = '';
+  if (v.length === 1 && '?!~'.includes(v)) { link.rt(v.charCodeAt(0)); return; }
+  cmd(v).then(r => { if (/^\$Cal\//i.test(v)) refresh(); });
+}
+$('#bSend').onclick = sendTyped;
+$('#cmd').addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendTyped();
+  else if (e.key === 'ArrowUp' && hi > 0) { $('#cmd').value = hist[--hi]; e.preventDefault(); }
+  else if (e.key === 'ArrowDown' && hi < hist.length) { $('#cmd').value = hist[++hi] || ''; e.preventDefault(); }
+});
+const OPTS = { oPenUp: 'penUp', oPenDown: 'penDown', oJogFeed: 'jogFeed', oDrawFeed: 'drawFeed' };
+for (const [id, k] of Object.entries(OPTS)) {
+  const i = $('#' + id);
+  i.value = S[k];
+  i.onchange = () => { S[k] = i.type === 'number' ? (parseFloat(i.value) || DEF[k]) : (i.value.trim() || DEF[k]); i.value = S[k]; saveS(); };
+}
+
+setStepW(1);
+setTab('ctl');
+renderStatus(); renderButtons();
+link.open();
+</script>
+</body>
+</html>

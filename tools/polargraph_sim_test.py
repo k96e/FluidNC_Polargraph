@@ -19,6 +19,7 @@ area after $Cal/Apply; $Cal/Save round-trips; and after a "power cycle" with
 the pen left off the reference point, jog + $Cal/Ref restores accuracy.
 """
 import argparse
+import json
 import math
 import os
 import queue
@@ -211,7 +212,8 @@ def main():
     args = ap.parse_args()
 
     cols, rows = (int(t) for t in args.grid.split("x"))
-    px, py = 300.0, 250.0
+    # Keep the work area between the exit points (they are ~1200 mm apart).
+    px, py = min(300.0, 900.0 / (cols - 1)), 250.0
     rough = pc.Params(D=1250.0, ox=140.0, oy=-1050.0)  # tape-measure values in config.yaml
     true_geom = pc.Params(D=1203.7, ox=148.2, oy=-1012.5, theta=0.012, a=[1.0123, 0.9917],
                           b=[60.0, -50.0] if args.quadratic else [0.0, 0.0])
@@ -242,6 +244,7 @@ def main():
     test_pts = [((cols - 1) * px * i / 4, (rows - 1) * py * j / 4) for i in range(5) for j in range(5)]
     test_pts = [(round(x, 3), round(y, 3)) for x, y in test_pts]
 
+    sim = None
     try:
         # ---------------- Session 1: calibrate ----------------
         print("Session 1: first calibration")
@@ -372,9 +375,52 @@ def main():
         check(abs(sx - 300) < 0.05 and abs(sy - 250) < 0.05, "$Cal/Ref=x,y sets that position")
         ok, _ = sim.cmd("$Cal/Goto=99")
         check(not ok, "$Cal/Goto rejects a bad point number")
+
+        # ---------------- $Cal/Json and $Cal/Setup (the web page's interface) ----------------
+        print("$Cal/Json and $Cal/Setup")
+
+        def info():
+            lines = [l for l in sim.must("$Cal/Json") if l.startswith("{")]
+            assert len(lines) == 1, lines
+            return json.loads(lines[0])
+
+        j = info()
+        check(j["polargraph"] and j["referenced"] and j["grid"]["cols"] == cols and j["grid"]["rows"] == rows,
+              "$Cal/Json reports the grid and the reference state")
+        check(j["result"] is None, "an applied solution is not reported again")
+        sim.must("$Cal/Import")
+        sim.must(f"$Cal/Solve={mode}")
+        j = info()
+        check(j["imported"] and j["result"] and j["result"]["accepted"] and
+              [e[0] for e in j["result"]["errors"]] == [p[0] for p in j["points"]],
+              "$Cal/Json carries the solve with a residual per point")
+        before = j
+        for bad, why in [("cols=1", "a 1-column grid"), ("cols=3.5", "a fractional column count"),
+                         ("bogus=1", "an unknown key"), ("pitch_x=2000", "an area reaching past the exit points"),
+                         ("margin=-3", "a negative margin")]:
+            ok, _ = sim.cmd("$Cal/Setup=" + bad)
+            check(not ok, f"$Cal/Setup rejects {why}")
+        j = info()
+        check(j["grid"] == before["grid"] and j["params"] == before["params"] and j["margin"] == before["margin"],
+              "a rejected $Cal/Setup changes nothing")
+        sim.must("$Cal/Setup=margin=20")
+        j = info()
+        check(j["margin"] == 20 and j["area"][0] == -20 and j["referenced"],
+              "changing only the margin keeps the reference")
+        sim.must(f"$Cal/Setup=D={j['params']['D'] + 10:.3f}")
+        j = info()
+        check(not j["referenced"], "changing the model drops the reference")
+        sim.must("$Cal/Setup=cols=4,rows=4,pitch_x=150,pitch_y=125")
+        j = info()
+        check(j["grid"]["cols"] == 4 and j["grid"]["rows"] == 4 and not j["points"],
+              "a new grid clears the collected points")
+        check(abs(j["ref"][0]) < 1e-6 and abs(j["ref"][1] - 3 * 125) < 1e-6,
+              "the reference point follows the new top-left corner")
         sim.close()
         print("ALL PASSED")
     finally:
+        if sim:
+            sim.close()  # a failed check must not leave it holding the ports
         log.close()
         if not args.keep:
             shutil.rmtree(work, ignore_errors=True)

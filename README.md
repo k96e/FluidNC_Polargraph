@@ -24,7 +24,9 @@ Writing a config file by hand (or with the help of an AI assistant) can be error
 
 This fork adds a `Polargraph` kinematics for hanging two-cord plotters, with an
 in-firmware grid calibration (`$Cal/...` commands) that fits per-cord scale and
-offset, canvas rotation and an optional winding term. See
+offset, canvas rotation and an optional winding term. The firmware also serves
+a dedicated page at `http://<controller>/polargraph` with a calibration wizard,
+jogging, and G-code upload with progress, pause and stop. See
 [docs/polargraph/README.md](docs/polargraph/README.md) and
 [example_configs/polargraph_esp32.yaml](example_configs/polargraph_esp32.yaml).
 
