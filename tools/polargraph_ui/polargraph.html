@@ -28,7 +28,7 @@ label{display:block}
 .mute{color:var(--mute)}
 .small{font-size:12.5px}
 header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-header h1{font-size:16px;margin:0;display:flex;align-items:center;gap:8px}
+header h1{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--bad);display:inline-block}
 .dot.on{background:var(--ok)}
 .badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600;background:var(--soft);white-space:nowrap}
@@ -45,21 +45,21 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;padding:14p
 .view svg{flex:1;width:100%;min-height:0;display:block;touch-action:manipulation;user-select:none}
 .vtools{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);font-size:13px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{border:0;border-radius:0;min-height:30px;padding:3px 10px}
+.seg button{border:0;border-radius:0;min-height:34px;padding:6px 12px}
 .seg button.on{background:var(--acc);color:var(--accfg)}
 .side{display:flex;flex-direction:column;gap:12px;min-width:0}
 .banner{border-radius:12px;padding:12px 14px;border:1px solid}
 .banner.warn{border-color:color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 9%,var(--panel))}
 .banner.bad{border-color:color-mix(in srgb,var(--bad) 45%,transparent);background:color-mix(in srgb,var(--bad) 8%,var(--panel))}
-.banner h3{margin:0 0 4px;font-size:14.5px}
+.banner h2{margin:0 0 4px;font-size:14.5px}
 .banner p{margin:0 0 8px}
 .tabs{display:flex;gap:4px;padding:4px;background:var(--soft);border-radius:10px}
 .tabs button{flex:1;border:0;background:transparent;min-height:34px}
 .tabs button.on{background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
 .pane{padding:14px;display:none}
 .pane.on{display:block}
-.pane h4{margin:14px 0 8px;font-size:13px;color:var(--mute);font-weight:600}
-.pane h4:first-child{margin-top:0}
+.pane h2{margin:14px 0 8px;font-size:13px;color:var(--mute);font-weight:600}
+.pane h2:first-child{margin-top:0}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row>*{flex:0 0 auto}
 .grow{flex:1 1 0!important;min-width:0}
@@ -153,7 +153,7 @@ svg text{font-family:system-ui,sans-serif}
 
       <div class="pane on" id="p-ctl">
         <div id="jogHome-ctl"></div>
-        <h4>移动到</h4>
+        <h2>移动到</h2>
         <div class="row">
           <input id="gx" type="number" step="any" placeholder="X" class="grow">
           <input id="gy" type="number" step="any" placeholder="Y" class="grow">
@@ -163,7 +163,7 @@ svg text{font-family:system-ui,sans-serif}
           <button id="bGoRef">前往参考点</button>
           <button id="bGoOrigin">前往原点</button>
         </div>
-        <h4>当前模型</h4>
+        <h2>当前模型</h2>
         <dl class="kv num" id="model"></dl>
       </div>
 
@@ -174,18 +174,18 @@ svg text{font-family:system-ui,sans-serif}
 
         <div data-s="1">
           <p class="small mute" style="margin-top:0">按纸上画好的网格填写。几何尺寸用卷尺粗量即可，差几厘米没关系，标定会求出精确值。</p>
-          <h4>网格</h4>
+          <h2>网格</h2>
           <div class="f2">
             <label><span>列数</span><input id="sCols" type="number" min="2" max="20" step="1"></label>
             <label><span>行数</span><input id="sRows" type="number" min="2" max="20" step="1"></label>
             <label><span>横向间距 (mm)</span><input id="sPx" type="number" min="1" step="any"></label>
             <label><span>纵向间距 (mm)</span><input id="sPy" type="number" min="1" step="any"></label>
           </div>
-          <h4>粗略几何</h4>
-          <svg class="fig" viewBox="0 0 300 118" aria-hidden="true">
+          <h2>粗略几何</h2>
+          <svg class="fig" viewBox="0 -9 300 127" aria-hidden="true">
             <line x1="24" y1="16" x2="276" y2="16" stroke="currentColor" stroke-dasharray="3 3" opacity=".5"/>
             <circle cx="30" cy="16" r="4" fill="currentColor"/><circle cx="270" cy="16" r="4" fill="currentColor"/>
-            <path d="M34 8H266M34 5v6M266 5v6" stroke="var(--acc)" fill="none"/><text x="150" y="6" text-anchor="middle" fill="var(--acc)" style="fill:var(--acc)">两出线点间距</text>
+            <path d="M34 8H266M34 5v6M266 5v6" stroke="var(--acc)" fill="none"/><text x="150" y="3" text-anchor="middle" style="fill:var(--acc)">两出线点间距</text>
             <rect x="96" y="54" width="120" height="56" fill="none" stroke="currentColor" opacity=".6"/>
             <path d="M96 54L30 16M96 54L270 16" stroke="currentColor" opacity=".35"/>
             <circle cx="96" cy="54" r="5" fill="none" stroke="var(--warn)" stroke-width="2"/>
@@ -223,7 +223,7 @@ svg text{font-family:system-ui,sans-serif}
             </div>
             <label class="row small" style="margin:8px 0;gap:6px"><input type="checkbox" id="autoGo"> 记录后自动前往下一个点</label>
             <div id="jogHome-cal"></div>
-            <h4 class="row" style="justify-content:space-between"><span>网格点（<span id="recCount">0</span> 已记录）</span><button id="bDel" class="sm danger">删除当前点数据</button></h4>
+            <h2 class="row" style="justify-content:space-between"><span>网格点（<span id="recCount">0</span> 已记录）</span><button id="bDel" class="sm danger">删除当前点数据</button></h2>
             <div class="pts" id="pts"></div>
             <div class="row" style="margin-top:12px"><button id="bToSolve" class="pri">下一步：求解</button><button id="bAbort" class="sm">退出标定</button></div>
           </div>
@@ -242,14 +242,14 @@ svg text{font-family:system-ui,sans-serif}
           <div id="saveState"></div>
           <div class="row"><button id="bSave" class="pri">保存到配置文件</button><button id="bExport">导出采点数据</button></div>
           <p class="hint">保存会重写配置文件，原文件另存为 .bak。导出的 CSV 存在内部 Flash，下次可以“导入上次导出的数据”重新求解。</p>
-          <h4>验证</h4>
+          <h2>验证</h2>
           <p class="small" style="margin:0 0 8px">在每个网格点画一个小十字，看它们是否落在纸上的标记上。</p>
           <div class="row"><label class="row small" style="gap:6px">十字半长 <input id="crossSize" type="number" min="1" step="any" style="width:70px"> mm</label><button id="bCross">画十字</button></div>
         </div>
       </div>
 
       <div class="pane" id="p-draw">
-        <h4>选择 G-code 文件</h4>
+        <h2>选择 G-code 文件</h2>
         <input type="file" id="file" accept=".gcode,.gc,.nc,.ngc,.g,.txt">
         <div id="jobInfo"></div>
         <div class="row" style="margin-top:10px">
@@ -258,19 +258,19 @@ svg text{font-family:system-ui,sans-serif}
         </div>
         <div id="upProg" style="display:none;margin-top:8px"><div class="bar"><i></i></div><div class="small mute" id="upTxt"></div></div>
         <div id="runBox" style="display:none;margin-top:14px">
-          <h4>正在绘图</h4>
+          <h2>正在绘图</h2>
           <div class="bar"><i id="runBar"></i></div>
           <div class="row small" style="margin-top:6px"><span id="runTxt" class="num grow"></span></div>
           <div class="row" style="margin-top:8px"><button id="bRunHold">暂停</button><button id="bRunResume">继续</button><button id="bRunStop" class="danger">停止</button></div>
         </div>
-        <h4 class="row" style="justify-content:space-between"><span>卡上的文件</span><button id="bList" class="sm">刷新</button></h4>
+        <h2 class="row" style="justify-content:space-between"><span>卡上的文件</span><button id="bList" class="sm">刷新</button></h2>
         <div id="files" class="small"></div>
       </div>
 
       <div class="pane" id="p-term">
         <div id="log"></div>
         <div class="row" style="margin-top:8px"><input id="cmd" type="text" class="grow" placeholder="输入命令，回车发送，如 $Cal/Show" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="bSend">发送</button></div>
-        <h4 style="margin-top:16px">页面设置（保存在本浏览器）</h4>
+        <h2 style="margin-top:16px">页面设置（保存在本浏览器）</h2>
         <div class="f2">
           <label><span>抬笔指令</span><input id="oPenUp" type="text"></label>
           <label><span>落笔指令</span><input id="oPenDown" type="text"></label>
@@ -497,11 +497,11 @@ function renderBanner() {
   const b = $('#banner'), I = M.info;
   let h = '';
   if (M.conn && (M.state === 'Alarm' || M.alarm)) {
-    h = `<div class="banner bad"><h3>报警${M.alarm ? ' ' + M.alarm : ''}</h3><p>${esc(ALARMS[M.alarm] || '机器处于报警状态。')}查明原因后解锁或复位。</p><div class="row"><button data-act="unlock" class="pri">解锁 ($X)</button><button data-act="reset">复位</button></div></div>`;
+    h = `<div class="banner bad"><h2>报警${M.alarm ? ' ' + M.alarm : ''}</h2><p>${esc(ALARMS[M.alarm] || '机器处于报警状态。')}查明原因后解锁或复位。</p><div class="row"><button data-act="unlock" class="pri">解锁 ($X)</button><button data-act="reset">复位</button></div></div>`;
   } else if (M.state === 'ConfigAlarm') {
-    h = `<div class="banner bad"><h3>配置错误</h3><p>配置文件有误，请到“终端”查看启动日志。</p></div>`;
+    h = `<div class="banner bad"><h2>配置错误</h2><p>配置文件有误，请到“终端”查看启动日志。</p></div>`;
   } else if (I && I.polargraph && !I.referenced && M.conn) {
-    h = `<div class="banner warn"><h3>未定位：画图被禁止</h3><p>把笔尖点动到参考点（<b class="num">X${fx(I.ref[0], 1)} Y${fx(I.ref[1], 1)}</b>，默认是网格左上角），然后点“设为参考点”。开机时笔若就停在参考点上，直接点即可。</p><div class="row"><button data-act="ref" class="pri">设为参考点</button></div></div>`;
+    h = `<div class="banner warn"><h2>未定位：画图被禁止</h2><p>把笔尖点动到参考点（<b class="num">X${fx(I.ref[0], 1)} Y${fx(I.ref[1], 1)}</b>，默认是网格左上角），然后点“设为参考点”。开机时笔若就停在参考点上，直接点即可。</p><div class="row"><button data-act="ref" class="pri">设为参考点</button></div></div>`;
   }
   b.innerHTML = h;
 }
@@ -828,7 +828,7 @@ function renderSolve() {
   h += `<dt>出线点间距</dt><dd>${fx(r.params.D, 2)} mm</dd><dt>旋转</dt><dd>${fx(r.params.rot, 4)}°</dd>`;
   h += `<dt>a 左 / 右</dt><dd>${fx(r.params.a[0], 5)} / ${fx(r.params.a[1], 5)}</dd></dl>`;
   for (const w of r.warnings) h += `<div class="msg warn">${esc(w)}</div>`;
-  h += '<h4>各点误差（点一行可跳到该点重新采集）</h4><table class="num"><thead><tr><th>点</th><th>dx</th><th>dy</th><th>误差 mm</th></tr></thead><tbody>';
+  h += '<h2>各点误差（点一行可跳到该点重新采集）</h2><table class="num"><thead><tr><th>点</th><th>dx</th><th>dy</th><th>误差 mm</th></tr></thead><tbody>';
   for (const [n, dx, dy] of r.errors) h += `<tr data-n="${n - 1}" class="${n === r.worst && !r.accepted ? 'worst' : ''}"><td>#${n}</td><td>${fx(dx, 3)}</td><td>${fx(dy, 3)}</td><td>${fx(Math.hypot(dx, dy), 3)}</td></tr>`;
   h += '</tbody></table><div class="row" style="margin-top:12px">';
   h += r.accepted ? '<button id="bApply" class="pri">应用新参数</button>' : '<button id="bApply" class="danger">仍然应用（不推荐）</button>';
