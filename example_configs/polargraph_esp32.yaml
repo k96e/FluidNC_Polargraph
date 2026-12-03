@@ -1,0 +1,88 @@
+# Polargraph (hanging two-cord plotter) example.
+# See docs/polargraph/README.md for the calibration procedure.
+#
+# Pins are for a generic ESP32 board with two step/dir drivers and an RC servo
+# for pen lift; change them to match your wiring.
+
+name: Polargraph
+board: ESP32 generic
+
+stepping:
+  engine: RMT
+  # Keep the motors energised: if they are released, the pen drops and the
+  # position is lost.
+  idle_ms: 255
+
+kinematics:
+  Polargraph:
+    left_axis: 0
+    right_axis: 1
+    segment_length_mm: 1.0
+
+    # Rough tape-measure values before the first calibration.  $Cal/Apply and
+    # $Cal/Save replace them with fitted values.
+    #   anchor_distance_mm: distance between the two cord exit points
+    #   origin_x_mm / origin_y_mm: bottom-left grid point relative to the
+    #   left exit point, Y up (so origin_y_mm is negative)
+    anchor_distance_mm: 1200
+    origin_x_mm: 150
+    origin_y_mm: -1000
+    rotation_deg: 0
+    left_c_mm: 0
+    left_a: 1
+    left_b: 0
+    right_c_mm: 0
+    right_a: 1
+    right_b: 0
+
+    # Calibration grid: 3 x 3 points, bottom-left point is the G-code origin.
+    grid_cols: 3
+    grid_rows: 3
+    grid_pitch_x_mm: 400
+    grid_pitch_y_mm: 300
+    work_margin_mm: 0
+
+    # Reference point for $Cal/Ref (defaults to the top-left grid point).
+    ref_x_mm: 0
+    ref_y_mm: 600
+    referenced_at_boot: false
+
+    cal_feed_mm_per_min: 1500
+    cal_rms_limit_mm: 1.0
+
+axes:
+  # X axis motor = left cord, Y axis motor = right cord.  Positive motion must
+  # pay cord out on BOTH motors; flip direction_pin with :low if needed.
+  # steps_per_mm: nominal steps per mm of cord, e.g. 200 steps * 16 microsteps /
+  # (pi * 25 mm spool) = 40.74.  It does not need to be exact: calibration fits
+  # each cord's scale separately.
+  x:
+    steps_per_mm: 40.74
+    max_rate_mm_per_min: 6000
+    acceleration_mm_per_sec2: 300
+    max_travel_mm: 3000
+    motor0:
+      standard_stepper:
+        step_pin: gpio.26
+        direction_pin: gpio.16
+  y:
+    steps_per_mm: 40.74
+    max_rate_mm_per_min: 6000
+    acceleration_mm_per_sec2: 300
+    max_travel_mm: 3000
+    motor0:
+      standard_stepper:
+        step_pin: gpio.25
+        direction_pin: gpio.17
+  # Z drives the pen lift servo.
+  z:
+    steps_per_mm: 100
+    max_rate_mm_per_min: 5000
+    acceleration_mm_per_sec2: 500
+    max_travel_mm: 5
+    motor0:
+      rc_servo:
+        output_pin: gpio.27
+        pwm_hz: 50
+        min_pulse_us: 1000
+        max_pulse_us: 2000

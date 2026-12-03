@@ -67,7 +67,7 @@ axes:
                                 # tmc_2160Pro | rc_servo | solenoid | dynamixel2 |
                                 # unipolar | null_motor
 kinematics:
-  <one type block>         # Cartesian | CoreXY | midtbot | parallel_delta | WallPlotter
+  <one type block>         # Cartesian | CoreXY | midtbot | parallel_delta | WallPlotter | Polargraph
 uart3:
   usb_host:                # optional: selects USB-host mode instead of the plain txd/rxd fields
 ```
