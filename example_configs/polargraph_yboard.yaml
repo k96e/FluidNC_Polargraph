@@ -1,0 +1,144 @@
+# Polargraph (hanging two-cord plotter) on the "Yboard" ESP32 board
+# (ex Grbl_Esp32 MY_ESP32V4_TEST).  Pins come from that board's CoreXY config;
+# see docs/polargraph/README.md for setup and calibration.
+#
+#   X driver socket (step 25 / dir 33) -> LEFT cord motor
+#   Y driver socket (step 27 / dir 26) -> RIGHT cord motor
+#   GPIO4 (spindle/laser output)       -> pen-lift RC servo signal
+#   Z driver socket                    -> unused (see the alternative at the end)
+#
+# Values marked "rough" only need a tape measure (within ~5%): calibration
+# replaces them.  Values marked "exact" must match your calibration grid.
+
+name: "Polargraph Yboard"
+board: "Yboard ESP32 (ex Grbl_Esp32 MY_ESP32V4_TEST)"
+
+stepping:
+  engine: RMT
+  # 255 = never release the motors.  A released motor lets the pen drop and
+  # the position is lost.
+  idle_ms: 255
+  pulse_us: 3
+  dir_delay_us: 0
+  disable_delay_us: 0
+
+start:
+  must_home: false
+
+kinematics:
+  Polargraph:
+    left_axis: 0
+    right_axis: 1
+    segment_length_mm: 1.0
+
+    # ---- rough: tape-measure values, replaced by $Cal/Apply + $Cal/Save ----
+    # Horizontal distance between the two points where the cords leave the
+    # motors/pulleys.
+    anchor_distance_mm: 1200
+    # Bottom-left grid point relative to the LEFT exit point: right is +X,
+    # up is +Y, so origin_y_mm is negative (the grid hangs below).
+    origin_x_mm: 150
+    origin_y_mm: -1000
+
+    # ---- fitted by calibration: leave at these values ----
+    rotation_deg: 0
+    left_c_mm: 0
+    left_a: 1
+    left_b: 0
+    right_c_mm: 0
+    right_a: 1
+    right_b: 0
+
+    # ---- exact: the grid you draw/print on the canvas ----
+    # 3 x 3 points, 400 mm apart horizontally, 300 mm vertically.  The
+    # bottom-left point is G-code X0 Y0.  Check the pitch with a steel rule:
+    # it is the only length reference.
+    grid_cols: 3
+    grid_rows: 3
+    grid_pitch_x_mm: 400
+    grid_pitch_y_mm: 300
+    work_margin_mm: 0
+
+    # Reference point for $Cal/Ref; omitted = top-left grid point.
+    # Park the pen there before switching off.
+    referenced_at_boot: false
+
+    cal_feed_mm_per_min: 1500
+    cal_rms_limit_mm: 1.0
+
+axes:
+  # Common driver EN line, GPIO32 high = drivers disabled (as on the original
+  # board config).  If the motors stay limp, change to gpio.32:low
+  shared_stepper_disable_pin: gpio.32
+
+  # Positive motion must PAY OUT cord on both motors.  Test with
+  # $J=G91 Y-20 F500 (pen moves down): both cords must get longer.  Flip a
+  # motor with :low on its direction_pin (e.g. gpio.33:low).
+  #
+  # steps_per_mm = motor steps/rev * microsteps / (pi * spool diameter), e.g.
+  # 200 * 16 / (pi * 25 mm) = 40.74.  Nominal is fine: calibration fits each
+  # cord's scale.  Set the microstep jumpers the same on both drivers.
+  x:
+    steps_per_mm: 40.74            # TODO: your spool and microstepping
+    max_rate_mm_per_min: 4000
+    acceleration_mm_per_sec2: 200
+    max_travel_mm: 3000
+    soft_limits: false
+    motor0:
+      standard_stepper:
+        step_pin: gpio.25
+        direction_pin: gpio.33
+        disable_pin: NO_PIN
+
+  y:
+    steps_per_mm: 40.74            # TODO: same as x unless the spools differ
+    max_rate_mm_per_min: 4000
+    acceleration_mm_per_sec2: 200
+    max_travel_mm: 3000
+    soft_limits: false
+    motor0:
+      standard_stepper:
+        step_pin: gpio.27
+        direction_pin: gpio.26
+        disable_pin: NO_PIN
+
+  # Pen lift: RC servo on GPIO4.  Z runs from -5 to 0, mapped to
+  # min_pulse_us .. max_pulse_us, so the /polargraph page defaults
+  # (pen up G0 Z0, pen down G0 Z-5) give 2000 us and 1000 us.  If up and down
+  # are swapped, swap the two commands in the page's settings (Terminal tab).
+  # Narrow the pulse range so the servo does not strain at either end.
+  z:
+    steps_per_mm: 100
+    max_rate_mm_per_min: 5000
+    acceleration_mm_per_sec2: 500
+    max_travel_mm: 5
+    soft_limits: false
+    motor0:
+      rc_servo:
+        output_pin: gpio.4
+        pwm_hz: 50
+        min_pulse_us: 1000
+        max_pulse_us: 2000
+
+# SD card for G-code files (internal flash only has room for small files).
+spi:
+  miso_pin: gpio.19
+  mosi_pin: gpio.23
+  sck_pin: gpio.18
+
+sdcard:
+  cs_pin: gpio.5
+  card_detect_pin: NO_PIN
+  frequency_hz: 4000000
+
+# No spindle: GPIO4 now drives the servo.  No limit switches: the Polargraph
+# references with $Cal/Ref instead of homing.
+#
+# Alternative pen lift with a small stepper in the Z socket: replace the z:
+# motor0 block above with
+#    motor0:
+#      standard_stepper:
+#        step_pin: gpio.13
+#        direction_pin: gpio.14
+#        disable_pin: NO_PIN
+# and set z steps_per_mm / max_travel_mm for your lift mechanism.

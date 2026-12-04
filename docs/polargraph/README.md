@@ -46,7 +46,7 @@
    工作区（网格加上 `work_margin_mm`）必须整个落在两个出线点之间、出线点连线下方。超出两个出线点的位置，有一根绳会松弛，笔不再停在模型算出的位置。这样的配置开机时会给出警告，`$Cal/Setup` 会拒绝，求解结果也不会通过验收。
 6. **参考点**：`ref_x_mm` / `ref_y_mm`，默认是左上角网格点。也可以设成画布上一个固定标记。
 
-完整示例见 [`example_configs/polargraph_esp32.yaml`](../../example_configs/polargraph_esp32.yaml)。
+完整示例见 [`example_configs/polargraph_esp32.yaml`](../../example_configs/polargraph_esp32.yaml)（通用 ESP32 板）和 [`example_configs/polargraph_yboard.yaml`](../../example_configs/polargraph_yboard.yaml)（Yboard：X/Y 驱动槽接左/右绳电机，GPIO4 接抬笔舵机，带 SD 卡）。
 
 ---
 
