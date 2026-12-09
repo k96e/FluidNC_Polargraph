@@ -7,6 +7,7 @@
 #include "Limit.h"
 #include "GCode.h"    // gc_state, gc_sync_position()
 #include "Planner.h"  // plan_sync_position()
+#include "System.h"   // get_wco()
 
 #include <algorithm>
 #include <cmath>
@@ -467,6 +468,16 @@ namespace Kinematics {
         return true;
     }
 
+    // After an out-of-area error: G-code X/Y are shifted by the work offset, so
+    // if one is active, say so, or the reported position does not match the file.
+    static void log_work_offset() {
+        const float* wco = get_wco();
+        if (std::fabs(wco[X_AXIS]) > 1e-4f || std::fabs(wco[Y_AXIS]) > 1e-4f) {
+            log_info("Polargraph: a work offset X" << wco[X_AXIS] << " Y" << wco[Y_AXIS]
+                                                   << " is active (G54..G59/G92); clear it with G10 L2 P0 X0 Y0 and G92.1");
+        }
+    }
+
     // True if target moves the pen in X/Y relative to the G-code position.
     bool Polargraph::moves_xy(const float* target) const {
         return std::fabs(target[X_AXIS] - gc_state.position[X_AXIS]) > 1e-4f || std::fabs(target[Y_AXIS] - gc_state.position[Y_AXIS]) > 1e-4f;
@@ -495,6 +506,7 @@ namespace Kinematics {
             work_area(x0, y0, x1, y1);
             log_info("Polargraph: X" << target[X_AXIS] << " Y" << target[Y_AXIS] << " is outside the work area X" << x0 << ".." << x1
                                      << " Y" << y0 << ".." << y1);
+            log_work_offset();
             limit_error(target, pl_data);
             return true;
         }
@@ -582,6 +594,7 @@ namespace Kinematics {
                 if (lo[k] < amin - 1e-3f || hi[k] > amax + 1e-3f) {
                     log_info("Polargraph: arc spans " << Machine::Axes::axisName(axis) << lo[k] << ".." << hi[k]
                                                       << ", outside the work area " << amin << ".." << amax);
+                    log_work_offset();
                     limit_error(target, pl_data);
                     return true;
                 }

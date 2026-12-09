@@ -413,7 +413,7 @@ function onStatus(l) {
     const i = p.indexOf(':'), k = p.slice(0, i), v = p.slice(i + 1);
     if (k === 'MPos') mpos = v.split(',').map(Number);
     else if (k === 'WPos') wpos = v.split(',').map(Number);
-    else if (k === 'WCO') M.wco = v.split(',').map(Number);
+    else if (k === 'WCO') { const w = v.split(',').map(Number); if (w.join() !== M.wco.join()) { M.wco = w; recheckJob(); } }
     else if (k === 'SD') {  // "SD:12.34,/sd/f.gcode" while reading, "SD: f.gcode: Sent" once all lines are read
       const j = v.indexOf(',');
       sd = j >= 0 ? { pct: +v.slice(0, j), file: v.slice(j + 1) } : { pct: 100, file: v.replace(/: Sent$/, '').trim() };
@@ -434,7 +434,7 @@ function onStatus(l) {
   if (prev !== st) { renderBanner(); renderButtons(); if (st === 'Idle' && prev) refresh(); }
 }
 
-function onInfo(j) { M.info = j; renderAll(); }
+function onInfo(j) { M.info = j; recheckJob(); renderAll(); }
 
 let refreshing = null;
 function refresh() {
@@ -878,12 +878,18 @@ let JOB = null;
 $$('#stor button').forEach(b => b.onclick = () => { S.stor = b.dataset.stor; saveS(); $$('#stor button').forEach(x => x.classList.toggle('on', x === b)); listFiles(); });
 $$('#stor button').forEach(x => x.classList.toggle('on', x.dataset.stor === S.stor));
 
-// Parses G-code into a preview path and the extent of every XY move.
+// Parses G-code into a preview path and the extent of every XY move, in
+// machine (canvas) coordinates: the active work offset (WCO) is added, as the
+// controller does.  Also finds the first point outside the work area.
 function parseGcode(text) {
   let x = 0, y = 0, abs = true, mm = true, mot = 0, known = false;
   const draw = [], trav = [], b = [Infinity, Infinity, -Infinity, -Infinity];
-  let nDraw = 0, lines = 0, last = null;
-  const inc = (px, py) => { if (px < b[0]) b[0] = px; if (px > b[2]) b[2] = px; if (py < b[1]) b[1] = py; if (py > b[3]) b[3] = py; };
+  const wco = M.wco.slice(), area = M.info && M.info.area ? M.info.area.slice() : null;
+  let nDraw = 0, lines = 0, last = null, out = null, src = '';
+  const inc = (px, py) => {
+    if (px < b[0]) b[0] = px; if (px > b[2]) b[2] = px; if (py < b[1]) b[1] = py; if (py > b[3]) b[3] = py;
+    if (!out && area && !inArea(area, px, py)) out = { line: lines, src, x: px, y: py };
+  };
   const add = (arr, x0, y0, x1, y1) => {
     const k = arr === draw ? 'd' : 't';
     if (!last || last.k !== k || last.x !== x0 || last.y !== y0) arr.push('M' + x0.toFixed(2) + ' ' + (-y0).toFixed(2));
@@ -892,6 +898,7 @@ function parseGcode(text) {
   };
   for (let raw of text.split('\n')) {
     lines++;
+    src = raw.trim();
     const l = raw.replace(/\(.*?\)/g, '').replace(/;.*/, '').toUpperCase();
     if (!/[GXYIJR]/.test(l)) continue;
     const w = {};
@@ -906,7 +913,7 @@ function parseGcode(text) {
       } else w[k] = v;
     }
     if (w.X == null && w.Y == null) continue;
-    const s = mm ? 1 : 25.4, off = g53 ? [0, 0] : M.wco;
+    const s = mm ? 1 : 25.4, off = g53 ? [0, 0] : wco;
     const cx = x, cy = y;
     let nx = w.X == null ? x : (abs ? w.X * s + off[0] : x + w.X * s);
     let ny = w.Y == null ? y : (abs ? w.Y * s + off[1] : y + w.Y * s);
@@ -936,16 +943,28 @@ function parseGcode(text) {
     }
     x = nx; y = ny;
   }
-  return { draw: draw.join(''), trav: trav.join(''), b: isFinite(b[0]) ? b : null, nDraw, lines };
+  return { draw: draw.join(''), trav: trav.join(''), b: isFinite(b[0]) ? b : null, nDraw, lines, out, wco, area };
 }
+// Same tolerance as the firmware (Polargraph::in_work_area).
+const inArea = (a, x, y, e = 1e-3) => x >= a[0] - e && x <= a[2] + e && y >= a[1] - e && y <= a[3] + e;
 function fits(b) {
-  const a = M.info && M.info.area, e = 1e-3;
-  return a && b && b[0] >= a[0] - e && b[1] >= a[1] - e && b[2] <= a[2] + e && b[3] <= a[3] + e;
+  const a = M.info && M.info.area;
+  return a && b && inArea(a, b[0], b[1]) && inArea(a, b[2], b[3]);
 }
+const hasWco = w => Math.abs(w[0] || 0) > 1e-4 || Math.abs(w[1] || 0) > 1e-4;
 function setJob(name, text, file) {
   const p = parseGcode(text);
-  JOB = Object.assign(p, { name, file });
+  JOB = Object.assign(p, { name, file, text });
   renderJobInfo(); renderView(); renderButtons();
+}
+// The extent depends on the work offset and the work area: check the job again
+// when either has changed since it was parsed.
+function recheckJob() {
+  if (!JOB) return;
+  const a = M.info && M.info.area ? M.info.area : null;
+  const same = (p, q) => p === q || (p && q && p.length === q.length && p.every((v, i) => v === q[i]));
+  if (same(JOB.wco, M.wco) && same(JOB.area, a)) return;
+  setJob(JOB.name, JOB.text, JOB.file);
 }
 $('#file').onchange = e => {
   const f = e.target.files[0];
@@ -963,8 +982,15 @@ function renderJobInfo() {
   else {
     h += `<span class="num">范围 X ${fx(b[0], 1)}…${fx(b[2], 1)}，Y ${fx(b[1], 1)}…${fx(b[3], 1)}（${fx(b[2] - b[0], 0)} × ${fx(b[3] - b[1], 0)} mm），${JOB.nDraw} 段绘制</span><br>`;
     h += ok ? '完全在工作区内。' : '<b>超出工作区</b>：运行到越界的那一步会报警停下。请在生成 G-code 时缩放或平移。';
+    const o = JOB.out;
+    if (!ok && o) h += `<br><span class="num">第一个越界点：第 ${o.line} 行 <code>${esc(o.src.slice(0, 60))}</code> → X ${fx(o.x, 3)} Y ${fx(o.y, 3)}</span>`;
   }
   e.innerHTML = h + '</div>';
+  if (hasWco(M.wco)) {
+    e.innerHTML += `<div class="msg warn"><b>有工件坐标偏移</b> <span class="num">WCO X ${fx(M.wco[0], 3)} Y ${fx(M.wco[1], 3)}</span><br>` +
+      '文件里的 X/Y 会先加上这个偏移再画，上面的范围已经算进去了。本页面的工作区、参考点都按画布坐标（左下角网格点为原点），' +
+      '按画布坐标生成的文件应清除偏移再画。<div class="row" style="margin-top:6px"><button id="bClrWco" class="sm">清除偏移（G10 L2 P0 X0 Y0，G92.1）</button></div></div>';
+  }
   if (JOB.file === null) e.innerHTML += '<p class="hint">这是卡上的文件，可在下方列表点“运行”。</p>';
 }
 function renderJob() {
@@ -975,6 +1001,15 @@ function renderJob() {
     `<path d="${JOB.draw}" fill="none" stroke="var(--path)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>` +
     `<rect x="${b[0]}" y="${-b[3]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" fill="none" stroke="${bad ? 'var(--bad)' : 'var(--ok)'}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
 }
+$('#jobInfo').addEventListener('click', async e => {
+  if (e.target.id !== 'bClrWco') return;
+  if (M.job || M.state !== 'Idle') return toast(M.state === 'Alarm' ? '请先解锁 ($X)' : '请在空闲时操作');
+  if (!(await cmds(['G10 L2 P0 X0 Y0', 'G92.1'])).ok) return;
+  toast('已清除工件坐标偏移');
+  // The status report carries WCO only every few reports: update it here.
+  M.wco = [0, 0, ...M.wco.slice(2)];
+  recheckJob(); renderJobInfo();
+});
 const safeName = n => n.replace(/[^\w.\-]+/g, '_');
 $('#bUpRun').onclick = async () => {
   if (!JOB || !JOB.file) return;
