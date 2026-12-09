@@ -325,6 +325,24 @@ function check(ok, what) { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if 
     await page.setInputFiles('#file', bad);
     await waitFor(async () => /超出工作区/.test(await page.textContent('#jobInfo')), 'out-of-area warning');
     check(true, 'out-of-area file is flagged before upload');
+    check(/第 2 行/.test(await page.textContent('#jobInfo')), 'first out-of-area line is named');
+
+    // A work offset left in G54 (e.g. from zeroing in another sender) shifts
+    // every file: the page shows it, checks the file with it, and clears it.
+    console.log('Work offset');
+    const small = path.join(work, 'small.gcode');
+    fs.writeFileSync(small, 'G0 X10 Y10\nG1 X100 Y100 F3000\nG1 X100 Y120\nG0 X0 Y0\n');
+    await page.setInputFiles('#file', small);
+    await waitFor(async () => /完全在工作区内/.test(await page.textContent('#jobInfo')), 'small file fits');
+    await page.evaluate(() => cmd('G10 L2 P1 X-0.002 Y399.997'));
+    await waitFor(async () => /有工件坐标偏移/.test(await page.textContent('#jobInfo')), 'offset shown', 20000);
+    const jt = await page.textContent('#jobInfo');
+    check(/超出工作区/.test(jt) && /第 3 行/.test(jt), 'file is checked with the offset applied');
+    await page.click('#bClrWco');
+    await waitFor(async () => !/有工件坐标偏移/.test(await page.textContent('#jobInfo')), 'offset cleared from the page');
+    check(/完全在工作区内/.test(await page.textContent('#jobInfo')), 'file fits after clearing the offset');
+    const ngc = await page.evaluate(() => cmd('$#', { quiet: true, silent: true }));
+    check(ngc.lines.some(l => /^\[G54:0\.000,0\.000,/.test(l)), 'G54 cleared on the controller');
 
     check(consoleErrors.length === 0, 'no console errors' + (consoleErrors.length ? ': ' + consoleErrors.join(' | ') : ''));
   } catch (e) {
